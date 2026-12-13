@@ -1,0 +1,13 @@
+# Target cho VM giám sát của env dev (file theo tên env: targets-<env_name>.yaml).
+# Mỗi khóa là một job_name, giá trị là danh sách "IP:Port" đang expose /metrics.
+# Sửa file -> push lên main -> HCP Terraform plan -> Confirm & Apply -> VM tự reload VictoriaMetrics (~vài giây).
+#
+# Hai job có sẵn, không cần khai báo: victoriametrics (localhost:8428), monitoring-vm (localhost:9100).
+#
+# Ví dụ:
+# node:                 # node_exporter trên các VM khác
+#   - 10.10.0.21:9100
+#   - 10.10.0.22:9100
+# mysql:                # mysqld_exporter
+#   - 10.10.0.30:9104
+# (để trống = chưa có target ngoài)

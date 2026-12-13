@@ -18,10 +18,21 @@ terraform {
       source  = "hashicorp/kubernetes"
       version = ">= 2.30"
     }
+    random = {
+      source  = "hashicorp/random"
+      version = ">= 3.6"
+    }
   }
 
-  # Partial config: bucket và prefix do deploy.sh truyền qua -backend-config
-  backend "gcs" {}
+  # State + plan/apply chạy trên HCP Terraform (app.terraform.io).
+  # Workspace nối VCS với repo này: push lên main -> HCP tự plan -> bạn "Confirm & Apply" trên web.
+  # Organization lấy từ biến môi trường TF_CLOUD_ORGANIZATION (HCP tự đặt khi chạy remote;
+  # chạy CLI trên máy thì export TF_CLOUD_ORGANIZATION=<org> trước `terraform init`).
+  cloud {
+    workspaces {
+      tags = ["oneclick-platform"] # mỗi env một workspace: oneclick-platform-dev, -staging...
+    }
+  }
 }
 
 provider "google" {
@@ -32,17 +43,23 @@ provider "google" {
 # --- Provider Kubernetes / Helm: nối vào cụm GKE vừa tạo (dùng từ bước 5) ---
 data "google_client_config" "default" {}
 
+# enable_gke = false => không có cụm, hai provider này không được dùng tới
+locals {
+  gke_host = try("https://${google_container_cluster.this[0].endpoint}", null)
+  gke_ca   = try(base64decode(google_container_cluster.this[0].master_auth[0].cluster_ca_certificate), null)
+}
+
 provider "kubernetes" {
-  host                   = "https://${google_container_cluster.this.endpoint}"
+  host                   = local.gke_host
   token                  = data.google_client_config.default.access_token
-  cluster_ca_certificate = base64decode(google_container_cluster.this.master_auth[0].cluster_ca_certificate)
+  cluster_ca_certificate = local.gke_ca
 }
 
 provider "helm" {
   # Helm provider v3 dùng cú pháp thuộc tính `kubernetes = { ... }`
   kubernetes = {
-    host                   = "https://${google_container_cluster.this.endpoint}"
+    host                   = local.gke_host
     token                  = data.google_client_config.default.access_token
-    cluster_ca_certificate = base64decode(google_container_cluster.this.master_auth[0].cluster_ca_certificate)
+    cluster_ca_certificate = local.gke_ca
   }
 }

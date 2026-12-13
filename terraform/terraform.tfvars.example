@@ -1,5 +1,5 @@
 # Copy thành terraform.tfvars nếu chạy tay (không commit file thật).
-# Khi chạy qua workflow, project_id / env_name / region / cluster_admin đến từ TF_VAR_*.
+# Khi chạy trên HCP Terraform, các biến đặt trong workspace (bootstrap.sh ghi sẵn); file này không dùng tới.
 
 machine_type = "e2-standard-4"
 min_nodes    = 1

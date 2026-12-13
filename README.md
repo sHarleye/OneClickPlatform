@@ -1,63 +1,126 @@
 # OneClickPlatform
 
-Dựng nền tảng GKE (VPC, NAT, firewall, cluster private, giám sát, ArgoCD) bằng **một nút bấm** trên GitHub Actions.
+Dựng nền tảng GKE (VPC, NAT, firewall, cluster private, giám sát, ArgoCD) và VM giám sát (VictoriaMetrics + Grafana)
+bằng Terraform chạy trên **HCP Terraform** (app.terraform.io): push code → xem plan trên web → **Confirm & Apply**.
 Mọi thứ chạy *trong* cụm nằm ở repo [OneClickGitops](https://github.com/sHarleye/OneClickGitops) và được ArgoCD đồng bộ.
 
-| Repo | Chứa gì | Ai áp dụng |
+| Repo / dịch vụ | Chứa gì | Ai áp dụng |
 |---|---|---|
-| **OneClickPlatform** (repo này) | `terraform/`, `bootstrap.sh`, `deploy.sh`, workflow | GitHub Actions → Terraform → GCP |
+| **OneClickPlatform** (repo này) | `terraform/`, `bootstrap.sh` | HCP Terraform → GCP, chỉ khi bạn bấm Confirm & Apply |
+| **HCP Terraform** workspace | state, lịch sử plan/apply, biến (`project_id`, `enable_gke`...) | — |
 | **OneClickGitops** | `apps/` (Application con), `workloads/` (Kustomize) | ArgoCD trong cụm, tự kéo từ Git |
 
-## Luồng tổng thể
+## Luồng
 
 ```text
- (1 lần)  bootstrap.sh ──► GCP: SA tf-oneclick + WIF pool/provider
-                     └──► GitHub: secrets GCP_PROJECT_ID / GCP_SERVICE_ACCOUNT / GCP_WIF_PROVIDER
+ (1 lần)  Web HCP: tạo org, nối GitHub, tạo workspace oneclick-platform-dev (VCS → repo này)
+          bootstrap.sh ──► GCP: SA tf-oneclick + WIF chỉ tin HCP Terraform của org bạn
+                      └──► HCP: workspace (thư mục terraform/, auto-apply TẮT, biến, dynamic credentials)
 
- (one-click) Actions ▸ "Provision GKE platform" ▸ Run workflow (env, region, action)
+ (mỗi lần) git push lên main có sửa terraform/**
      │
-     ├─ google-github-actions/auth: OIDC token GitHub ──WIF──► đội lốt SA tf-oneclick (không key JSON)
-     └─ deploy.sh
-          ├─ bật serviceusage + cloudresourcemanager
-          ├─ tạo bucket gs://<project>-tfstate (versioning)
-          ├─ terraform init  (backend gcs, prefix platform/<env>)
-          └─ terraform plan | apply | destroy
-                 main.tf       bật API
-                 network.tf    VPC, subnet (+ range pods/services), Cloud Router, NAT
-                 firewall.tf   rule firewall
-                 gke.tf        SA node, cluster private regional, node pool autoscale
-                 monitoring.tf cảnh báo (nếu có alert_email)
-                 argocd.tf     Helm argo-cd  ──►  app gốc "root" ──► OneClickGitops/apps
-                                                                     │
-                 ArgoCD (trong cụm) ◄────────── kéo Git mỗi ~3 phút ─┘
-                   root ─► apps/sample-app.yaml ─► workloads/sample-app/overlays/dev ─► namespace sample-app
+     ▼  HCP Terraform nhận webhook, tự chạy
+   terraform plan   (đăng nhập GCP bằng OIDC → WIF → SA tf-oneclick, không key JSON)
+     │
+     ▼  app.terraform.io → workspace → Runs → run mới nhất
+   Bạn xem plan: "+ create / ~ update / - destroy" từng resource
+     ├─ Confirm & Apply  → terraform apply ĐÚNG plan đó
+     └─ Discard run      → không có gì thay đổi
+
+   Mở PR sửa terraform/** → HCP chạy speculative plan (chỉ xem, không apply được), gắn kết quả lên PR.
+
+ Tài nguyên (terraform/):
+   main.tf          bật API              network.tf   VPC, subnet, Cloud Router, NAT
+   firewall.tf      rule firewall        monitoring_vm.tf  VM giám sát: VictoriaMetrics + Grafana (IP public)
+   gke.tf           cluster + node pool  ┐
+   monitoring.tf    cảnh báo email       ├ chỉ khi enable_gke = true
+   argocd.tf        ArgoCD + app gốc ────┘──► OneClickGitops/apps ──► ArgoCD tự sync
 ```
 
 ## Chạy lần đầu
 
-1. **Chuẩn bị**: project GCP đã gắn billing; máy có `gcloud auth login` và `gh auth login` (hoặc dùng Cloud Shell).
-2. **Bootstrap (1 lần cho mỗi project)**:
+1. **Trên app.terraform.io** (~2 phút):
+   - Tạo organization (gói Free đủ dùng cho dự án nhỏ).
+   - *Organization Settings → Version Control → Providers*: nối GitHub, cấp quyền repo `sHarleye/OneClickPlatform`.
+   - *Workspaces → New → Version Control Workflow* → chọn repo `OneClickPlatform` → tên `oneclick-platform-dev`
+     → **Create** (các cài đặt khác bootstrap.sh sẽ chỉnh).
+2. **Trên máy** (cần `gcloud`, `jq`, `curl`; project GCP đã gắn billing):
    ```bash
-   PROJECT_ID=<project-id> REPO=sHarleye/OneClickPlatform CLUSTER_ADMIN=user:<email> ./bootstrap.sh
+   gcloud auth login
+   terraform login            # lấy token HCP Terraform, lưu ở ~/.terraform.d/credentials.tfrc.json
+   PROJECT_ID=<project-id> TFC_ORG=<org> CLUSTER_ADMIN=user:<email> ENABLE_GKE=false ./bootstrap.sh
    ```
-3. **One-click**: GitHub → Actions → *Provision GKE platform* → *Run workflow*
-   - `action = plan` trước để xem thay đổi, rồi chạy lại với `action = apply` (~15–25 phút).
-   - `targets` để trống = dựng tất cả; có thể dựng từng lớp, vd. `google_compute_network.vpc`.
-4. **Kiểm tra** (lệnh in ở bước *In Outputs*):
-   ```bash
-   gcloud container clusters get-credentials gke-platform-dev --region asia-southeast1 --project <project-id>
-   kubectl -n argocd get applications           # root, sample-app: Synced / Healthy
-   kubectl -n sample-app get pods
-   kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
-   kubectl -n argocd port-forward svc/argocd-server 8080:443   # https://localhost:8080, user admin
-   ```
+   `ENABLE_GKE=false`: lần đầu chỉ dựng mạng + VM giám sát. Muốn dựng cả GKE: bỏ biến này (mặc định `true`).
+3. **Chạy plan đầu tiên**: push code lên `main`, hoặc trên workspace bấm **New run → Plan and apply**.
+4. **Xem và duyệt**: workspace → **Runs** → mở run → đọc plan → **Confirm & Apply** (ghi chú lý do nếu muốn).
+5. **Outputs**: tab **Outputs** của workspace có `monitoring_vm.grafana_url`, lệnh `get_credentials`...
 
-## Sau khi có nền
+Muốn bật GKE sau đó: workspace → **Variables** → đổi `enable_gke` thành `true` → New run → xem plan → Confirm & Apply.
 
-- **Đổi hạ tầng**: mở PR sửa `terraform/` → workflow *Plan on pull request* chạy `plan` → merge → bấm *Run workflow* `apply`.
-- **Đổi ứng dụng**: chỉ sửa repo OneClickGitops → merge → ArgoCD tự sync. Không cần chạy lại workflow này.
-- **Môi trường mới**: Run workflow với `env_name = staging` → bộ tài nguyên `platform-staging` + state riêng `platform/staging`.
-- **Dọn dẹp**: Run workflow với `action = destroy` (bucket state giữ lại).
+## VM giám sát (VictoriaMetrics + Grafana)
 
-Tài liệu thiết kế: `gke-project-overview.md`, `gke-plan-one-click.md`, `docs/index.html`
-(viết khi `gitops/` còn nằm chung repo — nay đã tách sang OneClickGitops, `gitops_repo_path = "apps"`).
+`terraform/monitoring_vm.tf` dựng VM `vm-monitoring-<env>` (Debian 12, IP nội bộ + **IP public tĩnh**) chạy
+3 container: **VictoriaMetrics** (`:8428`, lưu metric, scrape target), **Grafana** (`:3000`, datasource VictoriaMetrics
+tạo sẵn), **node-exporter** (`:9100`, metric của chính VM).
+
+Cổng mở ra internet: **chỉ 3000 (Grafana)**, từ `grafana_allowed_cidrs` (mặc định `0.0.0.0/0` — nên thu hẹp, đặt
+trong Variables của workspace với HCL bật, vd. `["203.0.113.10/32"]`). VictoriaMetrics không có đăng nhập nên `:8428`
+chỉ mở cho nội bộ VPC và IAP tunnel.
+
+Sau khi apply ~3–5 phút (VM tải Docker image), mở `grafana_url` ở tab Outputs. User `admin`, mật khẩu
+(sensitive nên HCP không hiện) lấy bằng:
+
+```bash
+gcloud compute instances describe vm-monitoring-dev --zone asia-southeast1-a --project <project-id> --format=json \
+  | jq -r '.metadata.items[] | select(.key=="grafana-admin-password").value'
+```
+
+**Thêm target `IP:Port`** — sửa `terraform/monitoring/targets-<env>.yaml`:
+
+```yaml
+node:                 # job_name
+  - 10.10.0.21:9100   # IP:Port đang expose /metrics
+mysql:
+  - 10.10.0.30:9104
+```
+
+Push lên `main` → HCP plan (chỉ thấy `~ metadata` của VM thay đổi) → Confirm & Apply. VM **không** bị tạo lại;
+service `monitoring-sync` trên VM thấy metadata đổi, ghi `/opt/monitoring/scrape.yml` và gửi SIGHUP để
+VictoriaMetrics nạp lại — không cần SSH vào restart tay.
+
+**VictoriaMetrics UI / SSH** (qua IAP, không lộ ra internet):
+
+```bash
+gcloud compute start-iap-tunnel vm-monitoring-dev 8428 --local-host-port=localhost:8428 --zone asia-southeast1-a --project <project-id>
+# mở http://localhost:8428/targets
+gcloud compute ssh vm-monitoring-dev --tunnel-through-iap --zone asia-southeast1-a --project <project-id>
+```
+
+Target phải đi tới được từ VM: cùng VPC (subnet, dải pod GKE đã được rule `allow-internal` cho phép) hoặc qua peering/VPN.
+Pod GKE đổi IP liên tục nên không hợp với `IP:Port` tĩnh — trong cụm nên chạy **vmagent** (qua OneClickGitops)
+và `remote_write` về `http://<IP nội bộ VM>:8428/api/v1/write`.
+
+## Kiểm tra GKE (khi `enable_gke = true`)
+
+```bash
+gcloud container clusters get-credentials gke-platform-dev --region asia-southeast1 --project <project-id>
+kubectl -n argocd get applications           # root, sample-app: Synced / Healthy
+kubectl -n sample-app get pods
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d
+kubectl -n argocd port-forward svc/argocd-server 8080:443   # https://localhost:8080, user admin
+```
+
+## Vận hành
+
+- **Đổi hạ tầng**: sửa `terraform/` → push (hoặc PR để xem speculative plan trước) → Runs → Confirm & Apply.
+  Push không đụng `terraform/**` (README, docs) thì HCP không chạy.
+- **Đổi ứng dụng**: chỉ sửa repo OneClickGitops → merge → ArgoCD tự sync. Không cần HCP.
+- **Môi trường mới**: tạo workspace `oneclick-platform-staging` trên web, rồi `ENV_NAME=staging ./bootstrap.sh`
+  (state riêng, tài nguyên riêng `platform-staging`).
+- **Dọn dẹp**: workspace → *Settings → Destruction and Deletion* → **Queue destroy plan** → xem → Confirm & Apply.
+- **Plan từ máy** (không apply): `export TF_CLOUD_ORGANIZATION=<org> TF_WORKSPACE=oneclick-platform-dev`,
+  `cd terraform && terraform init && terraform plan` — plan chạy trên HCP, log trả về terminal. Apply từ CLI bị chặn
+  với workspace nối VCS: mọi apply đều đi qua nút Confirm & Apply trên web.
+
+Tài liệu thiết kế: `gke-project-overview.md`, `gke-plan-one-click.md`, `docs/index.html` — viết cho phương án cũ
+(GitHub Actions + state trên GCS, `gitops/` chung repo); nay đã chuyển sang HCP Terraform và tách OneClickGitops.

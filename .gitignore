@@ -5,3 +5,7 @@
 *.tfvars
 !*.tfvars.example
 crash.log
+
+# Plan file (có thể chứa giá trị nhạy cảm)
+**/tfplan
+*.tfplan

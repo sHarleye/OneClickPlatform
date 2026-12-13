@@ -1,6 +1,6 @@
 # -----------------------------------------------------------------------------
 # variables.tf — MỌI tham số của nền tảng nằm ở đây
-# project_id / env_name / region / cluster_admin đến từ deploy.sh (TF_VAR_*)
+# project_id / env_name / region / cluster_admin / enable_gke đặt trong biến của workspace HCP Terraform (bootstrap.sh ghi sẵn)
 # -----------------------------------------------------------------------------
 
 # --- Định danh ---
@@ -22,6 +22,12 @@ variable "env_name" {
 variable "region" {
   type    = string
   default = "asia-southeast1"
+}
+
+variable "enable_gke" {
+  type        = bool
+  default     = true
+  description = "false = chỉ dựng mạng + VM giám sát (chưa tạo cụm GKE, ArgoCD). Đổi trong biến của workspace HCP"
 }
 
 # --- Mạng (xem mục "Tính CIDR" trong doc) ---
@@ -122,4 +128,54 @@ variable "gitops_repo_path" {
 variable "gitops_repo_revision" {
   type    = string
   default = "main"
+}
+
+# --- VM giám sát (VictoriaMetrics + Grafana) — xem monitoring_vm.tf ---
+variable "monitoring_vm_enabled" {
+  type    = bool
+  default = true
+}
+
+variable "monitoring_vm_machine_type" {
+  type    = string
+  default = "e2-medium" # 2 vCPU, 4 GB: đủ cho vài trăm nghìn series
+}
+
+variable "monitoring_vm_zone" {
+  type    = string
+  default = "" # trống = <region>-a
+}
+
+variable "monitoring_vm_disk_gb" {
+  type    = number
+  default = 50
+}
+
+variable "monitoring_retention" {
+  type    = string
+  default = "30d" # thời gian VictoriaMetrics giữ dữ liệu
+}
+
+variable "monitoring_scrape_interval" {
+  type    = string
+  default = "30s"
+}
+
+variable "grafana_allowed_cidrs" {
+  type        = list(string)
+  default     = ["0.0.0.0/0"] # TODO: thu hẹp về IP văn phòng / nhà, vd. ["203.0.113.10/32"]
+  description = "Dải IP được mở Grafana :3000 qua IP public. [] = đóng, chỉ vào qua IAP tunnel"
+}
+
+variable "monitoring_images" {
+  type = object({
+    victoriametrics = string
+    grafana         = string
+    node_exporter   = string
+  })
+  default = {
+    victoriametrics = "victoriametrics/victoria-metrics:v1.158.0"
+    grafana         = "grafana/grafana:13.3.3"
+    node_exporter   = "prom/node-exporter:v1.13.1"
+  }
 }

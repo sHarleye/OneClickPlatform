@@ -5,6 +5,8 @@
 # -----------------------------------------------------------------------------
 
 resource "helm_release" "argocd" {
+  count = var.enable_gke ? 1 : 0
+
   name             = "argocd"
   namespace        = "argocd"
   create_namespace = true
@@ -25,7 +27,7 @@ resource "helm_release" "argocd" {
 # App gốc: một Application trỏ vào thư mục chứa các Application con.
 # Dùng chart argocd-apps để tránh lỗi CRD chưa có lúc plan (kubernetes_manifest).
 resource "helm_release" "root_app" {
-  count = var.gitops_repo_url == "" ? 0 : 1
+  count = var.enable_gke && var.gitops_repo_url != "" ? 1 : 0
 
   name       = "argocd-root"
   namespace  = "argocd"
@@ -62,6 +64,7 @@ resource "helm_release" "root_app" {
 
 # Mật khẩu admin ban đầu (ArgoCD tự sinh trong Secret này)
 data "kubernetes_secret_v1" "argocd_admin" {
+  count = var.enable_gke ? 1 : 0
   metadata {
     name      = "argocd-initial-admin-secret"
     namespace = "argocd"

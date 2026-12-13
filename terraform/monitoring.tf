@@ -5,14 +5,14 @@
 # -----------------------------------------------------------------------------
 
 resource "google_monitoring_notification_channel" "email" {
-  count        = var.alert_email == "" ? 0 : 1
+  count        = var.enable_gke && var.alert_email != "" ? 1 : 0
   display_name = "Email ${local.name}"
   type         = "email"
   labels       = { email_address = var.alert_email }
 }
 
 resource "google_monitoring_alert_policy" "node_cpu" {
-  count        = var.alert_email == "" ? 0 : 1
+  count        = var.enable_gke && var.alert_email != "" ? 1 : 0
   display_name = "[${local.name}] Node CPU > 80%"
   combiner     = "OR"
 

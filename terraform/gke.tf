@@ -6,25 +6,27 @@
 
 # --- Service account riêng cho node (không dùng default compute SA) ---------
 resource "google_service_account" "nodes" {
+  count        = var.enable_gke ? 1 : 0
   account_id   = "sa-gke-${var.env_name}"
   display_name = "GKE nodes (${local.name})"
 }
 
 resource "google_project_iam_member" "nodes" {
-  for_each = toset([
+  for_each = var.enable_gke ? toset([
     "roles/logging.logWriter",
     "roles/monitoring.metricWriter",
     "roles/monitoring.viewer",
     "roles/stackdriver.resourceMetadata.writer",
     "roles/artifactregistry.reader",
-  ])
+  ]) : toset([])
   project = var.project_id
   role    = each.value
-  member  = "serviceAccount:${google_service_account.nodes.email}"
+  member  = "serviceAccount:${google_service_account.nodes[0].email}"
 }
 
 # --- Cluster ----------------------------------------------------------------
 resource "google_container_cluster" "this" {
+  count    = var.enable_gke ? 1 : 0
   name     = local.cluster_name
   location = var.region # regional cluster
 
@@ -78,8 +80,9 @@ resource "google_container_cluster" "this" {
 
 # --- Node pool tự co giãn ---------------------------------------------------
 resource "google_container_node_pool" "default" {
+  count    = var.enable_gke ? 1 : 0
   name     = "np-default"
-  cluster  = google_container_cluster.this.id
+  cluster  = google_container_cluster.this[0].id
   location = var.region
 
   autoscaling {
@@ -95,7 +98,7 @@ resource "google_container_node_pool" "default" {
   node_config {
     machine_type    = var.machine_type
     spot            = var.use_spot
-    service_account = google_service_account.nodes.email
+    service_account = google_service_account.nodes[0].email
     oauth_scopes    = ["https://www.googleapis.com/auth/cloud-platform"]
     labels          = local.labels
 
@@ -107,7 +110,7 @@ resource "google_container_node_pool" "default" {
 
 # --- Cho tài khoản của bạn dùng kubectl --------------------------------------
 resource "google_project_iam_member" "cluster_admin" {
-  count   = var.cluster_admin == "" ? 0 : 1
+  count   = var.enable_gke && var.cluster_admin != "" ? 1 : 0
   project = var.project_id
   role    = "roles/container.admin"
   member  = var.cluster_admin
