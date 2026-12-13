@@ -1,0 +1,34 @@
+# (Việc làm tiếp theo) Tự chạy `terraform plan` cho env dev khi mở PR sửa terraform/
+name: Plan on pull request
+
+on:
+  pull_request:
+    paths: ["terraform/**", "deploy.sh"]
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write     # để comment kết quả plan lên PR
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      ENV_NAME: dev
+      REGION: asia-southeast1
+      ACTION: plan
+      TF_VAR_cluster_admin: ${{ vars.CLUSTER_ADMIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+      - run: terraform -chdir=terraform fmt -check -recursive
+      - run: ./deploy.sh
+      # TODO: lưu output plan rồi comment lên PR (vd. actions/github-script)

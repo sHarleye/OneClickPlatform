@@ -1,0 +1,70 @@
+# Nút one-click: Actions → "Provision GKE platform" → Run workflow
+name: Provision GKE platform
+
+on:
+  workflow_dispatch:
+    inputs:
+      env_name:
+        description: "Tên môi trường (dev, staging, prod...)"
+        required: true
+        default: dev
+      region:
+        description: "GCP region"
+        required: true
+        default: asia-southeast1
+      action:
+        description: "plan | apply | destroy"
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+      targets:
+        description: "(Tùy chọn) resource cần dựng, cách nhau bởi dấu cách. Trống = tất cả"
+        required: false
+        default: ""
+
+# Mỗi env chỉ chạy một lần tại một thời điểm (tránh khóa state)
+concurrency:
+  group: provision-${{ inputs.env_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write          # bắt buộc để lấy OIDC token cho Workload Identity Federation
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # TODO: thêm `environment: ${{ inputs.env_name }}` + required reviewers để chặn apply/destroy prod
+    env:
+      PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      ENV_NAME: ${{ inputs.env_name }}
+      REGION: ${{ inputs.region }}
+      ACTION: ${{ inputs.action }}
+      TARGETS: ${{ inputs.targets }}
+      TF_VAR_cluster_admin: ${{ vars.CLUSTER_ADMIN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Đăng nhập GCP qua WIF (không cần key JSON)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Chạy deploy.sh
+        run: |
+          chmod +x ./deploy.sh
+          ./deploy.sh
+
+      - name: In Outputs
+        if: inputs.action == 'apply'
+        working-directory: terraform
+        run: terraform output

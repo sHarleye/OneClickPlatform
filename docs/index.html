@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khung code GKE one-click</title>
+<meta name="claude:search" content="Trang hướng dẫn khung code cho nền tảng GKE dựng bằng một nút bấm: Terraform, script, GitHub Actions và repo GitOps cho ArgoCD. Có sơ đồ tuyến đi từ bootstrap tới ứng dụng, checklist từng bước có thể tick, và từng file code kèm giải thích, dòng TODO được tô màu. Giống một README kỹ thuật hoặc runbook triển khai Kubernetes trên Google Cloud.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE work: a technical runbook for one engineer, dense and ordered
+   IDEA a transit route map: one line from bootstrap to running app, each station a layer of code
+   PICTURE the route drawn large, zones coloured by who runs them, a token travelling the line
+   COLOUR pink ground, ink, teal for Terraform, claret for setup and TODO
+   TYPE Libre Franklin 800 display + Libre Franklin text, JetBrains Mono for code
+   LAYOUT title and figures across the top, route full width beneath; phone: route turns vertical */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--ink:light-dark(#1a1817,#f3e9e5);--mut:light-dark(#5b4f4a,#b9aca6);--teal:light-dark(#0d7680,#5cc0c9);--cla:light-dark(#990f3d,#ff8aa8);--pan:light-dark(#fff6f3,#271d19);--rule:light-dark(rgba(26,24,23,.2),rgba(255,255,255,.16));--tdbg:light-dark(#fbd7e0,#3d1a24)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.w{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(34px,5vw,52px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-weight:800;font-size:clamp(26px,3vw,34px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h3{font-size:20px;margin:0 0 8px}
+p{margin:0 0 10px}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13.5px}
+code{overflow-wrap:anywhere}
+a{color:var(--teal)}
+.lead{font-size:18px;max-width:68ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--rule);margin:22px 0 8px}
+.figs div{padding:12px 14px 12px 0}
+.figs b{display:block;font-size:clamp(30px,4vw,42px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.figs span{color:var(--mut);font-size:14px}
+.figs .hot b{color:var(--cla)}
+.fig{position:relative;min-height:340px;margin-top:18px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;font-family:"Libre Franklin",sans-serif}
+.cap{color:var(--mut);font-size:14px;margin-top:6px}
+nav.scroll{display:flex;gap:4px;overflow-x:auto;padding:8px max(5vw,16px);background:var(--ink);position:relative;z-index:5}
+nav.scroll a{flex:none;color:var(--bg);text-decoration:none;padding:10px 14px;font-weight:600;border-radius:4px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:color-mix(in srgb,var(--bg) 18%,transparent);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0}}
+section{border-top:1px solid var(--rule)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+.list{list-style:none;padding:0;margin:0}
+.list li{border-top:1px solid var(--rule)}
+.list label{display:flex;gap:12px;align-items:flex-start;padding:12px 0;cursor:pointer;min-height:44px}
+input[type=checkbox]{width:22px;height:22px;margin:1px 0 0;accent-color:var(--teal);flex:none}
+input[type=checkbox]:checked+span{color:var(--mut);text-decoration:line-through}
+ol.loop{margin:0;padding-left:22px}ol.loop li{margin-bottom:8px}
+.prog{height:8px;background:var(--rule);border-radius:4px;margin:6px 0 18px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--teal);transition:width .3s}
+.steps{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:14px}
+.step{background:var(--pan);border:1px solid var(--rule);border-radius:6px}
+.sh{display:flex;gap:12px;align-items:center;padding:14px 18px;cursor:pointer;border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.num{font-weight:800;color:var(--teal);white-space:nowrap}
+.nm{font-weight:800;font-size:19px}
+.step:has(input:checked) .nm{text-decoration:line-through;color:var(--mut)}
+.sb{padding:14px 18px}
+.lbl{font-size:14px;color:var(--mut);margin:12px 0 4px;font-weight:600}
+.tg{display:flex;gap:8px;align-items:flex-start;background:var(--bg);padding:8px 10px;border-radius:4px}
+.tg code{flex:1;padding-top:6px}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px}
+.two ul{margin:0;padding-left:18px}.cmd{list-style:none;padding:0!important}.cmd li{margin-bottom:4px}
+.tree{list-style:none;padding:0;margin:0;font-size:15px}
+.tree li{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;padding:7px 0;border-top:1px solid var(--rule)}
+.tree span{color:var(--mut)}
+.layer{border-left:4px solid var(--teal);padding:4px 0 4px 14px;margin-bottom:16px}
+.layer.s{border-color:var(--cla)}.layer.g{border-color:var(--ink)}
+.grp{font-size:22px;margin:34px 0 6px;padding-top:10px;border-top:2px solid var(--ink)}
+.file{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr);gap:clamp(16px,3vw,36px);padding:22px 0;border-top:1px solid var(--rule)}
+.exp{align-self:start}
+@media(min-width:980px){.exp{position:sticky;top:72px}}
+.path code{font-size:16px;font-weight:600}
+.meta{display:flex;gap:8px;flex-wrap:wrap}
+.st,.tdn{font-size:13px;font-weight:600;padding:2px 8px;border-radius:3px;white-space:nowrap}
+.st{background:var(--teal);color:var(--bg)}.tdn{background:var(--tdbg);color:var(--cla)}
+.role{font-weight:600}
+.exp ul{padding-left:18px;margin:0}.exp li{margin-bottom:6px;font-size:15px}
+.src{position:relative}
+pre{margin:0;background:var(--pan);border:1px solid var(--rule);border-radius:6px;padding:14px 16px;overflow-x:auto;line-height:1.5;max-height:640px}
+pre .c{color:var(--mut)}
+pre .td{color:var(--cla);background:var(--tdbg);display:inline-block;min-width:100%;font-weight:600}
+.cp{font:600 14px "Libre Franklin",sans-serif;min-height:36px;padding:6px 12px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:4px;cursor:pointer}
+.src .cp{position:absolute;top:8px;right:8px;z-index:1}
+.cp:hover,.cp:focus-visible{border-color:var(--teal);outline:2px solid var(--teal);outline-offset:1px}
+.flow{list-style:none;padding:0;margin:0}
+.flow li{display:grid;grid-template-columns:9em minmax(0,1fr);gap:14px;padding:12px 0;border-top:1px solid var(--rule);position:relative}
+.flow b{color:var(--teal)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-top:1px solid var(--rule)}
+th{border-top:2px solid var(--ink);font-size:14px}
+td:first-child{font-weight:600}
+footer{color:var(--mut);font-size:14px}
+@media(max-width:820px){.cols,.file,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-top:1px solid var(--rule)}.stack td{display:block;border:0;padding:2px 0}.stack td::before{content:attr(data-l);display:block;font-size:13px;color:var(--mut);font-weight:600}.tree li,.flow li{grid-template-columns:minmax(0,1fr);gap:2px}}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="w">
+<h1>Khung code GKE one-click</h1>
+<p class="lead">Khung đã đủ ba lớp trong doc cộng phần GitOps: script setup, nút bấm GitHub Actions, Terraform cho mạng, GKE, giám sát, ArgoCD, và repo app-of-apps. <code>terraform validate</code> chạy qua. Việc của bạn là điền các dòng TODO và đi qua bảy bước, mỗi bước chạy <code>plan</code>, <code>apply</code>, rồi kiểm tra.</p>
+<div class="figs">
+<div><b>20</b><span>file khung đã tạo</span></div>
+<div class="hot"><b>32</b><span>dòng TODO cần điền</span></div>
+<div><b>9</b><span>file Terraform</span></div>
+<div><b>7</b><span>bước, từ bộ khung tới chốt</span></div>
+</div>
+<div class="fig" id="route"><svg id="rs" role="img" aria-label="Sơ đồ tuyến: bootstrap, workflow, deploy.sh, rồi Terraform dựng API, mạng, NAT và firewall, GKE, giám sát, ArgoCD, cuối cùng repo GitOps"></svg></div>
+<p class="cap">Đi từ trái sang phải. Đỏ là phần bạn chạy, xanh là Terraform dựng, đen là GitOps. Mỗi ga ứng với một file hoặc một bước.</p>
+</div></header>
+
+<nav class="scroll" aria-label="Mục lục"><a href="#todo">Việc cần làm</a><a href="#steps">Bảy bước</a><a href="#repo">Cấu trúc repo</a><a href="#code">Giải thích code</a><a href="#gitops">GitOps</a><a href="#risk">Rủi ro</a></nav>
+
+<section class="band" id="todo"><div class="w">
+<h2>Làm một lần trước khi bấm nút</h2>
+<p class="cap" id="progtxt">0 việc xong</p>
+<div class="prog"><i id="progbar"></i></div>
+<div class="cols">
+<div><h3>Chuẩn bị</h3><ul class="list"><li><label><input type="checkbox" id="ck-prep-0"><span>Gắn billing cho project GCP và đặt budget alert</span></label></li><li><label><input type="checkbox" id="ck-prep-1"><span>Đăng nhập: <code>gcloud init</code>, <code>gcloud auth application-default login</code>, <code>gh auth login</code></span></label></li><li><label><input type="checkbox" id="ck-prep-2"><span>Viết hàm <code>create_wif</code> trong <code>bootstrap.sh</code> (đang để trống)</span></label></li><li><label><input type="checkbox" id="ck-prep-3"><span>Chạy <code>PROJECT_ID=... REPO=org/repo CLUSTER_ADMIN=user:you@gmail.com ./bootstrap.sh</code></span></label></li><li><label><input type="checkbox" id="ck-prep-4"><span>Kiểm tra trên GitHub: 3 secret và biến <code>CLUSTER_ADMIN</code> đã có</span></label></li><li><label><input type="checkbox" id="ck-prep-5"><span>Commit khung code này và push lên repo (workflow chỉ chạy khi file nằm trên nhánh mặc định)</span></label></li></ul></div>
+<div><h3>Vòng lặp mỗi bước</h3>
+<ol class="loop">
+<li>Điền TODO của bước đó trong file tương ứng, mở PR.</li>
+<li>Run workflow với <code>action = plan</code>, dán chuỗi <code>targets</code> của bước, đọc kết quả.</li>
+<li>Chạy lại với <code>action = apply</code>, kiểm tra theo dòng "Xong khi".</li>
+<li>Merge PR, sang bước tiếp. Hết buổi thì <code>destroy</code> để không tốn tiền.</li>
+</ol>
+<p class="cap">Mọi file đã có sẵn, nên <code>targets</code> là cách dựng đúng một lớp mỗi lần như plan. Terraform tự kéo theo các tài nguyên phụ thuộc. Đổi <code>platform-dev</code> trong lệnh kiểm tra nếu bạn dùng env khác.</p>
+</div></div></div></section>
+
+<section class="band" id="steps"><div class="w">
+<h2>Bảy bước, mỗi bước thêm một lớp</h2>
+<p>Chỉ sang bước sau khi dòng "Xong khi" đã đạt. Tick để đánh dấu, trạng thái lưu trên trình duyệt này.</p>
+<ol class="steps"><li class="step" id="step-0"><label class="sh"><input type="checkbox" id="ck-step-0"><span class="num">Bước 0</span><span class="nm">Bộ khung</span></label>
+<div class="sb"><p><b>File:</b> versions.tf, variables.tf, main.tf, deploy.sh, provision.yml</p><p><b>Xong khi:</b> Apply bật API và tạo bucket state; destroy chạy sạch.</p><p class="lbl">Ô <code>targets</code> khi chạy workflow</p><div class="tg"><code id="t0">google_project_service.apis</code><button class="cp" type="button" data-for="t0">Copy</button></div>
+<div class="two"><div><p class="lbl">Kiểm tra</p><ul class="cmd"><li><code>gcloud services list --enabled --project $PROJECT_ID</code></li><li><code>gcloud storage ls gs://$PROJECT_ID-tfstate</code></li></ul></div><div><p class="lbl">TODO cần điền</p><ul><li>Ghim phiên bản provider sau lần init đầu</li></ul></div></div></div></li><li class="step" id="step-1"><label class="sh"><input type="checkbox" id="ck-step-1"><span class="num">Bước 1</span><span class="nm">Nền mạng</span></label>
+<div class="sb"><p><b>File:</b> network.tf (VPC, subnet, Cloud Router)</p><p><b>Xong khi:</b> Subnet có range pods và services.</p><p class="lbl">Ô <code>targets</code> khi chạy workflow</p><div class="tg"><code id="t1">google_compute_network.vpc google_compute_subnetwork.gke google_compute_router.router</code><button class="cp" type="button" data-for="t1">Copy</button></div>
+<div class="two"><div><p class="lbl">Kiểm tra</p><ul class="cmd"><li><code>gcloud compute networks subnets describe snet-gke-platform-dev --region asia-southeast1</code></li></ul></div><div><p class="lbl">TODO cần điền</p><ul><li>Bật flow log cho subnet</li></ul></div></div></div></li><li class="step" id="step-2"><label class="sh"><input type="checkbox" id="ck-step-2"><span class="num">Bước 2</span><span class="nm">NAT và firewall</span></label>
+<div class="sb"><p><b>File:</b> network.tf (Cloud NAT), firewall.tf</p><p><b>Xong khi:</b> NAT active, rule deny-all ingress có log.</p><p class="lbl">Ô <code>targets</code> khi chạy workflow</p><div class="tg"><code id="t2">google_compute_router_nat.nat google_compute_firewall.allow_internal google_compute_firewall.allow_master google_compute_firewall.deny_all_ingress</code><button class="cp" type="button" data-for="t2">Copy</button></div>
+<div class="two"><div><p class="lbl">Kiểm tra</p><ul class="cmd"><li><code>gcloud compute routers nats describe nat-platform-dev --router cr-platform-dev --region asia-southeast1</code></li><li><code>gcloud compute firewall-rules list --filter=network:vpc-platform-dev</code></li></ul></div><div><p class="lbl">TODO cần điền</p><ul><li>Log lỗi cho NAT</li><li>Log cho rule deny</li><li>Giới hạn allow_master theo SA node</li></ul></div></div></div></li><li class="step" id="step-3"><label class="sh"><input type="checkbox" id="ck-step-3"><span class="num">Bước 3</span><span class="nm">GKE</span></label>
+<div class="sb"><p><b>File:</b> gke.tf, outputs.tf</p><p><b>Xong khi:</b> Node Ready, pod kube-system Running, pull image được.</p><p class="lbl">Ô <code>targets</code> khi chạy workflow</p><div class="tg"><code id="t3">google_container_node_pool.default google_project_iam_member.nodes google_project_iam_member.cluster_admin</code><button class="cp" type="button" data-for="t3">Copy</button></div>
+<div class="two"><div><p class="lbl">Kiểm tra</p><ul class="cmd"><li><code>gcloud container clusters get-credentials gke-platform-dev --region asia-southeast1</code></li><li><code>kubectl get nodes</code></li><li><code>kubectl -n kube-system get pods</code></li></ul></div><div><p class="lbl">TODO cần điền</p><ul><li>Điền authorized_networks và master_authorized_networks_config</li><li>Cấu hình đĩa và shielded node</li></ul></div></div></div></li><li class="step" id="step-4"><label class="sh"><input type="checkbox" id="ck-step-4"><span class="num">Bước 4</span><span class="nm">Giám sát</span></label>
+<div class="sb"><p><b>File:</b> monitoring.tf (logging và Prometheus đã bật ở bước 3)</p><p><b>Xong khi:</b> Logs Explorer thấy log, PromQL trả về metric.</p><p class="lbl">Ô <code>targets</code> khi chạy workflow</p><div class="tg"><code id="t4">google_monitoring_alert_policy.node_cpu</code><button class="cp" type="button" data-for="t4">Copy</button></div>
+<div class="two"><div><p class="lbl">Kiểm tra</p><ul class="cmd"><li><code>Metrics Explorer, tab PromQL: up</code></li><li><code>Logs Explorer: resource.type=&quot;k8s_container&quot;</code></li></ul></div><div><p class="lbl">TODO cần điền</p><ul><li>Điền alert_email</li><li>Kiểm tên metric CPU</li></ul></div></div></div></li><li class="step" id="step-5"><label class="sh"><input type="checkbox" id="ck-step-5"><span class="num">Bước 5</span><span class="nm">ArgoCD và GitOps</span></label>
+<div class="sb"><p><b>File:</b> argocd.tf, gitops/</p><p><b>Xong khi:</b> Pod ArgoCD Running, đăng nhập được; sửa file trong gitops/ thì ArgoCD tự sync.</p><p class="lbl">Ô <code>targets</code>: để trống (dựng tất cả)</p>
+<div class="two"><div><p class="lbl">Kiểm tra</p><ul class="cmd"><li><code>kubectl -n argocd get pods</code></li><li><code>kubectl -n argocd port-forward svc/argocd-server 8080:443</code></li></ul></div><div><p class="lbl">TODO cần điền</p><ul><li>Values cho chart ArgoCD</li><li>Điền repoURL trong gitops/apps/sample-app.yaml</li><li>Điền gitops_repo_url rồi apply lại</li></ul></div></div></div></li><li class="step" id="step-6"><label class="sh"><input type="checkbox" id="ck-step-6"><span class="num">Bước 6</span><span class="nm">Chốt</span></label>
+<div class="sb"><p><b>File:</b> Không thêm file</p><p><b>Xong khi:</b> Destroy toàn bộ, rồi apply lại từ trống, không can thiệp tay.</p><p class="lbl">Ô <code>targets</code>: để trống (dựng tất cả)</p>
+<div class="two"><div><p class="lbl">Kiểm tra</p><ul class="cmd"><li><code>Run workflow: action = destroy</code></li><li><code>Run workflow: action = apply, targets để trống</code></li></ul></div><div><p class="lbl">TODO cần điền</p><ul><li>Không có</li></ul></div></div></div></li></ol>
+</div></section>
+
+<section class="band" id="repo"><div class="w">
+<h2>Repo chia làm bốn phần, chỉ terraform/ mô tả hạ tầng</h2>
+<div class="cols">
+<ul class="tree"><li><a href="#f-bootstrap-sh"><code>bootstrap.sh</code></a><span>chạy 1 lần: service account, WIF, secrets</span></li><li><a href="#f-deploy-sh"><code>deploy.sh</code></a><span>bucket state + terraform init/plan/apply/destroy</span></li><li><a href="#f-github-workflows-provision-yml"><code>.github/workflows/provision.yml</code></a><span>nút Run workflow</span></li><li><a href="#f-github-workflows-plan-on-pr-yml"><code>.github/workflows/plan-on-pr.yml</code></a><span>plan tự động khi mở PR</span></li><li><a href="#f-terraform-versions-tf"><code>terraform/versions.tf</code></a><span>provider, backend gcs</span></li><li><a href="#f-terraform-variables-tf"><code>terraform/variables.tf</code></a><span>mọi tham số</span></li><li><a href="#f-terraform-main-tf"><code>terraform/main.tf</code></a><span>tên chung, bật API</span></li><li><a href="#f-terraform-network-tf"><code>terraform/network.tf</code></a><span>VPC, subnet, Router, NAT</span></li><li><a href="#f-terraform-firewall-tf"><code>terraform/firewall.tf</code></a><span>4 rule firewall</span></li><li><a href="#f-terraform-gke-tf"><code>terraform/gke.tf</code></a><span>SA node, cluster, node pool</span></li><li><a href="#f-terraform-monitoring-tf"><code>terraform/monitoring.tf</code></a><span>cảnh báo</span></li><li><a href="#f-terraform-argocd-tf"><code>terraform/argocd.tf</code></a><span>ArgoCD + app gốc</span></li><li><a href="#f-terraform-outputs-tf"><code>terraform/outputs.tf</code></a><span>lệnh kết nối, mật khẩu</span></li><li><a href="#f-gitops-apps-sample-app-yaml"><code>gitops/apps/</code></a><span>Application con, app gốc đọc ở đây</span></li><li><a href="#f-gitops-workloads-sample-app-base-kustomization-yaml"><code>gitops/workloads/sample-app/</code></a><span>base + overlays/dev (Kustomize)</span></li></ul>
+<div>
+<div class="layer s"><h3>Lớp setup</h3><p><code>bootstrap.sh</code> tạo service account và Workload Identity Federation. Terraform không tự tạo được danh tính mà chính nó cần để chạy.</p></div>
+<div class="layer s"><h3>Lớp chạy</h3><p><code>provision.yml</code> gọi <code>deploy.sh</code>, script tạo bucket state rồi chạy Terraform. State ở <code>platform/&lt;env&gt;</code> nên mỗi env là một cụm độc lập.</p></div>
+<div class="layer"><h3>Lớp hạ tầng</h3><p><code>terraform/</code>: mỗi nhóm tài nguyên một file, đúng thứ tự phụ thuộc mạng, NAT, GKE, giám sát, ArgoCD.</p></div>
+<div class="layer g"><h3>Lớp ứng dụng</h3><p><code>gitops/</code>: ArgoCD đọc thư mục này. Có thể tách sang repo riêng như plan, khi đó đổi <code>repoURL</code> và <code>gitops_repo_path</code>.</p></div>
+</div></div></div></section>
+
+<section class="band" id="code"><div class="w">
+<h2>Từng file làm gì</h2>
+<p>Giải thích bên trái, code bên phải. Dòng tô đỏ là TODO bạn cần điền hoặc quyết định.</p>
+<h3 class="grp">Setup và CI</h3><article class="file" id="f-bootstrap-sh">
+<div class="exp"><p class="path"><code>bootstrap.sh</code></p><p class="meta"><span class="st">Chuẩn bị</span><span class="tdn">5 TODO</span></p>
+<p class="role">Chạy một lần cho mỗi cặp project và repo: tạo danh tính cho CI.</p><ul><li>Terraform không tự tạo được service account mà chính nó cần để chạy, nên phần này nằm ngoài Terraform.</li><li>Tạo service account <code>tf-oneclick</code> và gán danh sách role trong <code>SA_ROLES</code> (đang rộng cho gọn, thu hẹp sau).</li><li><b>Phần bạn phải viết:</b> hàm <code>create_wif</code> còn trống. Cần tạo Workload Identity Pool, OIDC provider trỏ tới <code>token.actions.githubusercontent.com</code> với điều kiện <code>assertion.repository == REPO</code>, rồi cấp <code>roles/iam.workloadIdentityUser</code> cho principalSet của repo. Các lệnh mẫu đã ghi trong comment.</li><li>Cuối cùng dùng <code>gh</code> ghi 3 secret <code>GCP_PROJECT_ID</code>, <code>GCP_SERVICE_ACCOUNT</code>, <code>GCP_WIF_PROVIDER</code> và biến <code>CLUSTER_ADMIN</code>.</li><li>Mỗi lệnh tạo đều kiểm tra tồn tại trước (<code>describe || create</code>), nên chạy lại nhiều lần không hỏng.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-bootstrap-sh">Copy</button><pre id="c-bootstrap-sh"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># =============================================================================</span>
+<span class="c"># bootstrap.sh — CHẠY MỘT LẦN cho mỗi cặp (project GCP, repo GitHub)</span>
+<span class="c">#</span>
+<span class="c"># Việc của script:</span>
+<span class="c">#   1. Bật các API tối thiểu để tạo IAM / WIF</span>
+<span class="c">#   2. Tạo service account `tf-oneclick` cho CI và gán role</span>
+<span class="c">#   3. Tạo Workload Identity Pool + Provider chỉ tin đúng repo GitHub của bạn</span>
+<span class="c">#   4. Ghi 3 secret + 1 variable lên repo bằng `gh`</span>
+<span class="c">#</span>
+<span class="c"># Cách chạy (Cloud Shell hoặc máy đã `gcloud auth login` và `gh auth login`):</span>
+<span class="c">#   PROJECT_ID=my-project REPO=my-org/k8s-oneclick CLUSTER_ADMIN=user:me@example.com ./bootstrap.sh</span>
+<span class="c">#</span>
+<span class="c"># Yêu cầu: idempotent — chạy lại nhiều lần không hỏng gì.</span>
+<span class="c"># =============================================================================</span>
+set -euo pipefail
+
+: &quot;${PROJECT_ID:?Cần PROJECT_ID}&quot;
+: &quot;${REPO:?Cần REPO dạng org/repo}&quot;
+CLUSTER_ADMIN=&quot;${CLUSTER_ADMIN:-}&quot;         <span class="c"> # ví dụ user:you@gmail.com</span>
+
+SA_NAME=&quot;tf-oneclick&quot;
+SA_EMAIL=&quot;${SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com&quot;
+POOL_ID=&quot;github-pool&quot;
+PROVIDER_ID=&quot;github-provider&quot;
+
+<span class="td"># TODO(bước 0): rà lại danh sách role. Hiện để rộng cho gọn,</span>
+<span class="c"># thu hẹp sau khi pipeline chạy ổn (xem mục &quot;Quyền CI&quot; trong doc).</span>
+SA_ROLES=(
+  roles/compute.admin
+  roles/container.admin
+  roles/iam.serviceAccountAdmin
+  roles/iam.serviceAccountUser
+  roles/resourcemanager.projectIamAdmin
+  roles/serviceusage.serviceUsageAdmin
+  roles/monitoring.admin
+  roles/logging.admin
+  roles/storage.admin
+)
+
+log() { printf &#x27;\n==&gt; %s\n&#x27; &quot;$*&quot;; }
+
+enable_apis() {
+  log &quot;Bật API cho IAM / WIF&quot;
+  gcloud services enable \
+    iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com \
+    cloudresourcemanager.googleapis.com serviceusage.googleapis.com \
+    --project &quot;$PROJECT_ID&quot;
+}
+
+create_service_account() {
+  log &quot;Tạo service account $SA_EMAIL (nếu chưa có)&quot;
+<span class="td">  # TODO: dùng `gcloud iam service-accounts describe` để kiểm tra tồn tại trước khi create</span>
+  gcloud iam service-accounts describe &quot;$SA_EMAIL&quot; --project &quot;$PROJECT_ID&quot; &gt;/dev/null 2&gt;&amp;1 \
+    || gcloud iam service-accounts create &quot;$SA_NAME&quot; --project &quot;$PROJECT_ID&quot; \
+         --display-name &quot;Terraform one-click CI&quot;
+
+  for role in &quot;${SA_ROLES[@]}&quot;; do
+    gcloud projects add-iam-policy-binding &quot;$PROJECT_ID&quot; \
+      --member &quot;serviceAccount:${SA_EMAIL}&quot; --role &quot;$role&quot; --condition=None &gt;/dev/null
+  done
+}
+
+create_wif() {
+  log &quot;Tạo Workload Identity Pool + Provider cho repo $REPO&quot;
+<span class="td">  # TODO: tạo pool `github-pool` (gcloud iam workload-identity-pools create ...)</span>
+<span class="td">  # TODO: tạo provider OIDC `github-provider`:</span>
+<span class="c">  #   --issuer-uri=https://token.actions.githubusercontent.com</span>
+<span class="c">  #   --attribute-mapping=google.subject=assertion.sub,attribute.repository=assertion.repository</span>
+<span class="c">  #   --attribute-condition=&quot;assertion.repository==&#x27;${REPO}&#x27;&quot;   # chỉ tin đúng repo này</span>
+<span class="td">  # TODO: cho principalSet của repo quyền roles/iam.workloadIdentityUser trên SA:</span>
+<span class="c">  #   gcloud iam service-accounts add-iam-policy-binding &quot;$SA_EMAIL&quot; \</span>
+<span class="c">  #     --role roles/iam.workloadIdentityUser \</span>
+<span class="c">  #     --member &quot;principalSet://iam.googleapis.com/projects/&lt;PROJECT_NUMBER&gt;/locations/global/workloadIdentityPools/${POOL_ID}/attribute.repository/${REPO}&quot;</span>
+  :
+}
+
+set_github_secrets() {
+  log &quot;Ghi secrets / variables lên GitHub repo $REPO&quot;
+  local project_number provider
+  project_number=&quot;$(gcloud projects describe &quot;$PROJECT_ID&quot; --format=&#x27;value(projectNumber)&#x27;)&quot;
+  provider=&quot;projects/${project_number}/locations/global/workloadIdentityPools/${POOL_ID}/providers/${PROVIDER_ID}&quot;
+
+  gh secret set GCP_PROJECT_ID      --repo &quot;$REPO&quot; --body &quot;$PROJECT_ID&quot;
+  gh secret set GCP_SERVICE_ACCOUNT --repo &quot;$REPO&quot; --body &quot;$SA_EMAIL&quot;
+  gh secret set GCP_WIF_PROVIDER    --repo &quot;$REPO&quot; --body &quot;$provider&quot;
+  [[ -n &quot;$CLUSTER_ADMIN&quot; ]] &amp;&amp; gh variable set CLUSTER_ADMIN --repo &quot;$REPO&quot; --body &quot;$CLUSTER_ADMIN&quot;
+}
+
+enable_apis
+create_service_account
+create_wif
+set_github_secrets
+log &quot;Xong. Vào tab Actions → Provision GKE platform → Run workflow.&quot;</code></pre></div>
+</article><article class="file" id="f-deploy-sh">
+<div class="exp"><p class="path"><code>deploy.sh</code></p><p class="meta"><span class="st">Bước 0</span><span class="tdn">2 TODO</span></p>
+<p class="role">Cầu nối giữa nút bấm và Terraform: tạo bucket state rồi chạy plan, apply hoặc destroy.</p><ul><li>Bật <code>serviceusage</code> và <code>cloudresourcemanager</code> trước, vì Terraform cần hai API này để tự bật các API còn lại trong <code>main.tf</code>.</li><li>Bucket <code>&lt;project&gt;-tfstate</code> được tạo một lần, bật versioning để có thể khôi phục state cũ. Bucket không bị xóa khi <code>destroy</code>.</li><li><code>terraform init -backend-config</code> truyền bucket và prefix <code>platform/&lt;env_name&gt;</code>: mỗi env một file state riêng, nên <code>dev</code> và <code>staging</code> không đụng nhau.</li><li>Biến <code>TARGETS</code> (tùy chọn) thêm <code>-target</code> để dựng từng lớp đúng như plan 7 bước. Để trống là dựng tất cả.</li><li>Giá trị cho Terraform đi qua biến môi trường <code>TF_VAR_*</code>, không cần file tfvars trên CI.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-deploy-sh">Copy</button><pre id="c-deploy-sh"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># =============================================================================</span>
+<span class="c"># deploy.sh — được workflow gọi, hoặc chạy tay:</span>
+<span class="c">#   PROJECT_ID=my-project ENV_NAME=dev REGION=asia-southeast1 ACTION=plan ./deploy.sh</span>
+<span class="c">#</span>
+<span class="c"># Việc của script:</span>
+<span class="c">#   1. Bật 2 API mà Terraform cần để tự bật các API còn lại</span>
+<span class="c">#   2. Tạo bucket state &lt;project&gt;-tfstate (nếu chưa có), bật versioning</span>
+<span class="c">#   3. terraform init với backend gcs, prefix platform/&lt;env_name&gt;</span>
+<span class="c">#   4. terraform plan | apply | destroy  (có thể giới hạn bằng TARGETS)</span>
+<span class="c"># =============================================================================</span>
+set -euo pipefail
+
+: &quot;${PROJECT_ID:?Cần PROJECT_ID}&quot;
+ENV_NAME=&quot;${ENV_NAME:-dev}&quot;
+REGION=&quot;${REGION:-asia-southeast1}&quot;
+ACTION=&quot;${ACTION:-plan}&quot;                   <span class="c"> # plan | apply | destroy</span>
+TARGETS=&quot;${TARGETS:-}&quot;                      # tùy chọn: dựng từng lớp, vd. &quot;google_compute_network.vpc google_compute_subnetwork.gke&quot;
+
+STATE_BUCKET=&quot;${PROJECT_ID}-tfstate&quot;
+STATE_PREFIX=&quot;platform/${ENV_NAME}&quot;
+TF_DIR=&quot;$(cd &quot;$(dirname &quot;$0&quot;)&quot; &amp;&amp; pwd)/terraform&quot;
+
+<span class="c"># Biến truyền vào Terraform (TF_VAR_* được Terraform tự đọc)</span>
+export TF_VAR_project_id=&quot;$PROJECT_ID&quot;
+export TF_VAR_env_name=&quot;$ENV_NAME&quot;
+export TF_VAR_region=&quot;$REGION&quot;
+<span class="c"># TF_VAR_cluster_admin được workflow đặt từ vars.CLUSTER_ADMIN</span>
+
+echo &quot;==&gt; Bật serviceusage + cloudresourcemanager&quot;
+gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com \
+  --project &quot;$PROJECT_ID&quot;
+
+echo &quot;==&gt; Bucket state gs://${STATE_BUCKET}&quot;
+if ! gcloud storage buckets describe &quot;gs://${STATE_BUCKET}&quot; &gt;/dev/null 2&gt;&amp;1; then
+<span class="td">  # TODO: chọn location cho bucket (mặc định theo REGION)</span>
+  gcloud storage buckets create &quot;gs://${STATE_BUCKET}&quot; \
+    --project &quot;$PROJECT_ID&quot; --location &quot;$REGION&quot; --uniform-bucket-level-access
+  gcloud storage buckets update &quot;gs://${STATE_BUCKET}&quot; --versioning
+fi
+
+cd &quot;$TF_DIR&quot;
+terraform init -input=false -reconfigure \
+  -backend-config=&quot;bucket=${STATE_BUCKET}&quot; \
+  -backend-config=&quot;prefix=${STATE_PREFIX}&quot;
+
+TARGET_ARGS=()
+for t in $TARGETS; do TARGET_ARGS+=(&quot;-target=$t&quot;); done
+
+case &quot;$ACTION&quot; in
+  plan)    terraform plan    -input=false &quot;${TARGET_ARGS[@]}&quot; ;;
+  apply)   terraform apply   -input=false -auto-approve &quot;${TARGET_ARGS[@]}&quot; ;;
+  destroy) terraform destroy -input=false -auto-approve &quot;${TARGET_ARGS[@]}&quot; ;;
+  *) echo &quot;ACTION phải là plan | apply | destroy&quot;; exit 1 ;;
+esac
+
+<span class="td"># TODO(rủi ro Helm): nếu cluster bị thay thế, apply 2 pha:</span>
+<span class="c">#   terraform apply -target=google_container_cluster.this -auto-approve &amp;&amp; terraform apply -auto-approve</span></code></pre></div>
+</article><article class="file" id="f-github-workflows-provision-yml">
+<div class="exp"><p class="path"><code>.github/workflows/provision.yml</code></p><p class="meta"><span class="st">Bước 0</span><span class="tdn">1 TODO</span></p>
+<p class="role">Nút one-click: tab Actions, chọn Provision GKE platform, bấm Run workflow.</p><ul><li>Bốn ô nhập: <code>env_name</code>, <code>region</code>, <code>action</code> (plan, apply, destroy) và <code>targets</code> tùy chọn.</li><li><code>permissions: id-token: write</code> cho phép job xin OIDC token; <code>google-github-actions/auth</code> đổi token đó lấy quyền của service account. Không có key JSON nào được lưu.</li><li><code>concurrency</code> theo <code>env_name</code> để hai lần chạy cùng env không giành khóa state.</li><li>Sau <code>apply</code>, bước cuối in <code>terraform output</code>: lệnh <code>get-credentials</code>, lệnh port-forward ArgoCD, link giám sát.</li><li>Nên thêm <code>environment:</code> với required reviewers để <code>apply</code> hoặc <code>destroy</code> prod phải có người duyệt.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-github-workflows-provision-yml">Copy</button><pre id="c-github-workflows-provision-yml"><code><span class="c"># Nút one-click: Actions → &quot;Provision GKE platform&quot; → Run workflow</span>
+name: Provision GKE platform
+
+on:
+  workflow_dispatch:
+    inputs:
+      env_name:
+        description: &quot;Tên môi trường (dev, staging, prod...)&quot;
+        required: true
+        default: dev
+      region:
+        description: &quot;GCP region&quot;
+        required: true
+        default: asia-southeast1
+      action:
+        description: &quot;plan | apply | destroy&quot;
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+      targets:
+        description: &quot;(Tùy chọn) resource cần dựng, cách nhau bởi dấu cách. Trống = tất cả&quot;
+        required: false
+        default: &quot;&quot;
+
+<span class="c"># Mỗi env chỉ chạy một lần tại một thời điểm (tránh khóa state)</span>
+concurrency:
+  group: provision-${{ inputs.env_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write         <span class="c"> # bắt buộc để lấy OIDC token cho Workload Identity Federation</span>
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+<span class="td">    # TODO: thêm `environment: ${{ inputs.env_name }}` + required reviewers để chặn apply/destroy prod</span>
+    env:
+      PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      ENV_NAME: ${{ inputs.env_name }}
+      REGION: ${{ inputs.region }}
+      ACTION: ${{ inputs.action }}
+      TARGETS: ${{ inputs.targets }}
+      TF_VAR_cluster_admin: ${{ vars.CLUSTER_ADMIN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Đăng nhập GCP qua WIF (không cần key JSON)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Chạy deploy.sh
+        run: |
+          chmod +x ./deploy.sh
+          ./deploy.sh
+
+      - name: In Outputs
+        if: inputs.action == &#x27;apply&#x27;
+        working-directory: terraform
+        run: terraform output</code></pre></div>
+</article><article class="file" id="f-github-workflows-plan-on-pr-yml">
+<div class="exp"><p class="path"><code>.github/workflows/plan-on-pr.yml</code></p><p class="meta"><span class="st">Làm sau</span><span class="tdn">1 TODO</span></p>
+<p class="role">Tự chạy <code>terraform plan</code> cho env dev khi mở PR sửa <code>terraform/</code>.</p><ul><li>Chạy <code>terraform fmt -check</code> trước để bắt lỗi định dạng.</li><li>Còn TODO: lưu kết quả plan và comment lên PR.</li><li>PR mở từ fork không đọc được secret, nên chỉ hoạt động với nhánh trong cùng repo.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-github-workflows-plan-on-pr-yml">Copy</button><pre id="c-github-workflows-plan-on-pr-yml"><code><span class="c"># (Việc làm tiếp theo) Tự chạy `terraform plan` cho env dev khi mở PR sửa terraform/</span>
+name: Plan on pull request
+
+on:
+  pull_request:
+    paths: [&quot;terraform/**&quot;, &quot;deploy.sh&quot;]
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write    <span class="c"> # để comment kết quả plan lên PR</span>
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      ENV_NAME: dev
+      REGION: asia-southeast1
+      ACTION: plan
+      TF_VAR_cluster_admin: ${{ vars.CLUSTER_ADMIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+      - run: terraform -chdir=terraform fmt -check -recursive
+      - run: ./deploy.sh
+<span class="td">      # TODO: lưu output plan rồi comment lên PR (vd. actions/github-script)</span></code></pre></div>
+</article><h3 class="grp">Terraform</h3><article class="file" id="f-terraform-versions-tf">
+<div class="exp"><p class="path"><code>terraform/versions.tf</code></p><p class="meta"><span class="st">Bước 0</span><span class="tdn">1 TODO</span></p>
+<p class="role">Khai báo phiên bản Terraform, provider và backend lưu state.</p><ul><li><code>backend &quot;gcs&quot; {}</code> để trống có chủ ý (partial config): bucket và prefix do <code>deploy.sh</code> truyền vào lúc <code>init</code>.</li><li>Provider <code>kubernetes</code> và <code>helm</code> lấy endpoint, token và CA từ chính cluster trong <code>gke.tf</code>. Nhờ vậy Terraform cài được ArgoCD ngay sau khi cluster lên.</li><li>Helm provider bản 3 dùng cú pháp thuộc tính <code>kubernetes = { ... }</code>, khác bản 2 (block).</li><li>Sau lần <code>init</code> đầu, ghim phiên bản provider theo <code>.terraform.lock.hcl</code> và commit file lock.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-terraform-versions-tf">Copy</button><pre id="c-terraform-versions-tf"><code><span class="c"># -----------------------------------------------------------------------------</span>
+<span class="c"># versions.tf — phiên bản Terraform, provider và backend lưu state</span>
+<span class="c"># Bước 0 (bộ khung)</span>
+<span class="c"># -----------------------------------------------------------------------------</span>
+terraform {
+  required_version = &quot;&gt;= 1.6&quot;
+
+  required_providers {
+    google = {
+      source  = &quot;hashicorp/google&quot;
+<span class="td">      version = &quot;&gt;= 6.0&quot; # TODO: ghim phiên bản cụ thể sau lần `init` đầu (xem .terraform.lock.hcl)</span>
+    }
+    helm = {
+      source  = &quot;hashicorp/helm&quot;
+      version = &quot;&gt;= 3.0&quot;
+    }
+    kubernetes = {
+      source  = &quot;hashicorp/kubernetes&quot;
+      version = &quot;&gt;= 2.30&quot;
+    }
+  }
+
+<span class="c">  # Partial config: bucket và prefix do deploy.sh truyền qua -backend-config</span>
+  backend &quot;gcs&quot; {}
+}
+
+provider &quot;google&quot; {
+  project = var.project_id
+  region  = var.region
+}
+
+<span class="c"># --- Provider Kubernetes / Helm: nối vào cụm GKE vừa tạo (dùng từ bước 5) ---</span>
+data &quot;google_client_config&quot; &quot;default&quot; {}
+
+provider &quot;kubernetes&quot; {
+  host                   = &quot;https://${google_container_cluster.this.endpoint}&quot;
+  token                  = data.google_client_config.default.access_token
+  cluster_ca_certificate = base64decode(google_container_cluster.this.master_auth[0].cluster_ca_certificate)
+}
+
+provider &quot;helm&quot; {
+<span class="c">  # Helm provider v3 dùng cú pháp thuộc tính `kubernetes = { ... }`</span>
+  kubernetes = {
+    host                   = &quot;https://${google_container_cluster.this.endpoint}&quot;
+    token                  = data.google_client_config.default.access_token
+    cluster_ca_certificate = base64decode(google_container_cluster.this.master_auth[0].cluster_ca_certificate)
+  }
+}</code></pre></div>
+</article><article class="file" id="f-terraform-variables-tf">
+<div class="exp"><p class="path"><code>terraform/variables.tf</code></p><p class="meta"><span class="st">Bước 0</span><span class="tdn">3 TODO</span></p>
+<p class="role">Mọi tham số của nền tảng: tên env, CIDR, node pool, quyền, GitOps.</p><ul><li><code>env_name</code> có validation: chữ thường, số, gạch ngang. Tên này đi vào tên mọi tài nguyên.</li><li>Bốn dải CIDR mặc định khớp bảng tính trong doc: subnet /20 cho node, /16 cho pod (tối đa 256 node), /20 cho service, /28 cho control plane.</li><li><code>authorized_networks</code> đang trống: cần điền IP của bạn để giới hạn ai gọi được API server.</li><li><code>deletion_protection = false</code> để destroy chạy được; bật <code>true</code> cho prod.</li><li><code>gitops_repo_url</code> trống thì chưa tạo app gốc ArgoCD.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-terraform-variables-tf">Copy</button><pre id="c-terraform-variables-tf"><code><span class="c"># -----------------------------------------------------------------------------</span>
+<span class="c"># variables.tf — MỌI tham số của nền tảng nằm ở đây</span>
+<span class="c"># project_id / env_name / region / cluster_admin đến từ deploy.sh (TF_VAR_*)</span>
+<span class="c"># -----------------------------------------------------------------------------</span>
+
+<span class="c"># --- Định danh ---</span>
+variable &quot;project_id&quot; {
+  type        = string
+  description = &quot;GCP project ID (đã gắn billing)&quot;
+}
+
+variable &quot;env_name&quot; {
+  type        = string
+  default     = &quot;dev&quot;
+  description = &quot;Tên môi trường; quyết định tên tài nguyên platform-&lt;env&gt; và prefix state&quot;
+  validation {
+    condition     = can(regex(&quot;^[a-z][a-z0-9-]{1,15}$&quot;, var.env_name))
+    error_message = &quot;env_name: chữ thường, số, gạch ngang, 2-16 ký tự.&quot;
+  }
+}
+
+variable &quot;region&quot; {
+  type    = string
+  default = &quot;asia-southeast1&quot;
+}
+
+<span class="c"># --- Mạng (xem mục &quot;Tính CIDR&quot; trong doc) ---</span>
+variable &quot;subnet_cidr&quot; {
+  type    = string
+  default = &quot;10.10.0.0/20&quot;<span class="c"> # node: 4092 IP khả dụng</span>
+}
+
+variable &quot;pods_cidr&quot; {
+  type    = string
+  default = &quot;10.20.0.0/16&quot;<span class="c"> # tối đa 256 node (mỗi node 1 khối /24)</span>
+}
+
+variable &quot;services_cidr&quot; {
+  type    = string
+  default = &quot;10.30.0.0/20&quot;<span class="c"> # ~4096 ClusterIP</span>
+}
+
+variable &quot;master_cidr&quot; {
+  type    = string
+  default = &quot;172.16.0.0/28&quot;<span class="c"> # dải control plane, peering vào VPC</span>
+}
+
+variable &quot;authorized_networks&quot; {
+  type = list(object({
+    cidr_block   = string
+    display_name = string
+  }))
+<span class="td">  default     = [] # TODO: điền IP của bạn / runner, ví dụ [{ cidr_block = &quot;1.2.3.4/32&quot;, display_name = &quot;home&quot; }]</span>
+  description = &quot;Ai được gọi API server (control plane endpoint đang public)&quot;
+}
+
+variable &quot;enable_iap_ssh&quot; {
+  type    = bool
+  default = false
+}
+
+<span class="c"># --- Node pool ---</span>
+variable &quot;machine_type&quot; {
+  type    = string
+  default = &quot;e2-standard-4&quot;
+}
+
+variable &quot;min_nodes&quot; {
+  type    = number
+  default = 1
+}
+
+variable &quot;max_nodes&quot; {
+  type    = number
+  default = 5
+}
+
+variable &quot;use_spot&quot; {
+  type    = bool
+  default = false<span class="c"> # bật true cho dev để giảm chi phí</span>
+}
+
+variable &quot;release_channel&quot; {
+  type    = string
+  default = &quot;REGULAR&quot;
+}
+
+variable &quot;deletion_protection&quot; {
+  type    = bool
+<span class="td">  default = false # TODO: bật true cho prod</span>
+}
+
+<span class="c"># --- Quyền &amp; giám sát ---</span>
+variable &quot;cluster_admin&quot; {
+  type        = string
+  default     = &quot;&quot;
+  description = &quot;Ví dụ user:you@gmail.com — được cấp roles/container.admin&quot;
+}
+
+variable &quot;alert_email&quot; {
+  type    = string
+  default = &quot;&quot;<span class="c"> # trống = không tạo cảnh báo</span>
+}
+
+<span class="c"># --- ArgoCD / GitOps ---</span>
+variable &quot;argocd_chart_version&quot; {
+  type    = string
+<span class="td">  default = &quot;&quot; # TODO: ghim phiên bản chart argo-cd (trống = mới nhất)</span>
+}
+
+variable &quot;gitops_repo_url&quot; {
+  type    = string
+  default = &quot;&quot;<span class="c"> # trống = chưa tạo app gốc</span>
+}
+
+variable &quot;gitops_repo_path&quot; {
+  type    = string
+  default = &quot;gitops/apps&quot;<span class="c"> # thư mục chứa các Application con</span>
+}
+
+variable &quot;gitops_repo_revision&quot; {
+  type    = string
+  default = &quot;main&quot;
+}</code></pre></div>
+</article><article class="file" id="f-terraform-main-tf">
+<div class="exp"><p class="path"><code>terraform/main.tf</code></p><p class="meta"><span class="st">Bước 0</span><span class="tdn">1 TODO</span></p>
+<p class="role">Quy ước đặt tên chung và bật các API cần dùng.</p><ul><li><code>local.name = platform-&lt;env&gt;</code> là tiền tố chung; các tên <code>vpc-platform-dev</code>, <code>snet-gke-platform-dev</code>, <code>nat-platform-dev</code> đều sinh từ đây.</li><li><code>google_project_service</code> bật từng API bằng <code>for_each</code>. <code>disable_on_destroy = false</code> để destroy không tắt API mà thứ khác trong project có thể đang dùng.</li><li><code>local.labels</code> gắn lên cluster và node để lọc chi phí theo env.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-terraform-main-tf">Copy</button><pre id="c-terraform-main-tf"><code><span class="c"># -----------------------------------------------------------------------------</span>
+<span class="c"># main.tf — quy ước đặt tên + bật API</span>
+<span class="c"># Bước 0 (bộ khung). Xong khi: apply bật API, destroy chạy sạch.</span>
+<span class="c"># -----------------------------------------------------------------------------</span>
+locals {
+  name = &quot;platform-${var.env_name}&quot;<span class="c"> # tiền tố chung: mỗi env một bộ tài nguyên riêng</span>
+
+<span class="c">  # Tên tài nguyên dùng ở các file khác</span>
+  vpc_name     = &quot;vpc-${local.name}&quot;
+  subnet_name  = &quot;snet-gke-${local.name}&quot;
+  router_name  = &quot;cr-${local.name}&quot;
+  nat_name     = &quot;nat-${local.name}&quot;
+  cluster_name = &quot;gke-${local.name}&quot;
+
+  labels = {
+    env        = var.env_name
+    managed-by = &quot;terraform&quot;
+    stack      = &quot;gke-oneclick&quot;
+  }
+
+  apis = [
+    &quot;compute.googleapis.com&quot;,
+    &quot;container.googleapis.com&quot;,
+    &quot;logging.googleapis.com&quot;,
+    &quot;monitoring.googleapis.com&quot;,
+    &quot;iam.googleapis.com&quot;,
+    &quot;cloudresourcemanager.googleapis.com&quot;,
+<span class="td">    # TODO: thêm API khác nếu cần (vd. artifactregistry.googleapis.com)</span>
+  ]
+}
+
+resource &quot;google_project_service&quot; &quot;apis&quot; {
+  for_each = toset(local.apis)
+
+  service            = each.value
+  disable_on_destroy = false<span class="c"> # không tắt API khi destroy (tránh làm hỏng thứ khác trong project)</span>
+}</code></pre></div>
+</article><article class="file" id="f-terraform-network-tf">
+<div class="exp"><p class="path"><code>terraform/network.tf</code></p><p class="meta"><span class="st">Bước 1 và 2</span><span class="tdn">3 TODO</span></p>
+<p class="role">VPC, subnet có range phụ cho pod và service, Cloud Router, Cloud NAT.</p><ul><li><code>auto_create_subnetworks = false</code>: VPC chế độ custom, chỉ có subnet bạn khai báo.</li><li>Subnet có hai <code>secondary_ip_range</code> tên <code>pods</code> và <code>services</code>. GKE dùng đúng hai tên này trong <code>ip_allocation_policy</code> (alias IP, VPC-native).</li><li><code>private_ip_google_access = true</code>: node không có IP public vẫn gọi được Google API mà không qua NAT.</li><li>Cloud NAT gắn trên Cloud Router, <code>ALL_SUBNETWORKS_ALL_IP_RANGES</code> để phủ cả range pod. Không có NAT thì node private không pull được image.</li><li>TODO: bật flow log cho subnet và log lỗi cho NAT (cần để debug <code>ImagePullBackOff</code>).</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-terraform-network-tf">Copy</button><pre id="c-terraform-network-tf"><code><span class="c"># -----------------------------------------------------------------------------</span>
+<span class="c"># network.tf — VPC, subnet (+ range phụ cho pod/service), Cloud Router, Cloud NAT</span>
+<span class="c"># Bước 1: VPC + subnet + router.  Bước 2: Cloud NAT.</span>
+<span class="c"># -----------------------------------------------------------------------------</span>
+
+resource &quot;google_compute_network&quot; &quot;vpc&quot; {
+  name                    = local.vpc_name
+  auto_create_subnetworks = false<span class="c"> # chế độ custom: tự định nghĩa subnet</span>
+  routing_mode            = &quot;REGIONAL&quot;
+
+  depends_on = [google_project_service.apis]
+}
+
+resource &quot;google_compute_subnetwork&quot; &quot;gke&quot; {
+  name                     = local.subnet_name
+  region                   = var.region
+  network                  = google_compute_network.vpc.id
+  ip_cidr_range            = var.subnet_cidr<span class="c"> # dải primary cho node</span>
+  private_ip_google_access = true           <span class="c"> # node private vẫn gọi được Google API</span>
+
+  secondary_ip_range {
+    range_name    = &quot;pods&quot;
+    ip_cidr_range = var.pods_cidr
+  }
+
+  secondary_ip_range {
+    range_name    = &quot;services&quot;
+    ip_cidr_range = var.services_cidr
+  }
+
+<span class="td">  # TODO: bật flow log (aggregation_interval, flow_sampling, metadata)</span>
+<span class="c">  # log_config { ... }</span>
+}
+
+resource &quot;google_compute_router&quot; &quot;router&quot; {
+  name    = local.router_name
+  region  = var.region
+  network = google_compute_network.vpc.id
+}
+
+<span class="c"># ---- Bước 2 ----------------------------------------------------------------</span>
+resource &quot;google_compute_router_nat&quot; &quot;nat&quot; {
+  name                               = local.nat_name
+  router                             = google_compute_router.router.name
+  region                             = var.region
+  nat_ip_allocate_option             = &quot;AUTO_ONLY&quot;                    <span class="c"> # NAT tự cấp IP public</span>
+  source_subnetwork_ip_ranges_to_nat = &quot;ALL_SUBNETWORKS_ALL_IP_RANGES&quot;<span class="c"> # phủ cả range pod</span>
+
+<span class="td">  # TODO: chỉ ghi log lỗi</span>
+<span class="c">  # log_config {</span>
+<span class="c">  #   enable = true</span>
+<span class="c">  #   filter = &quot;ERRORS_ONLY&quot;</span>
+<span class="c">  # }</span>
+
+<span class="td">  # TODO(tùy chọn): min_ports_per_vm, enable_dynamic_port_allocation nếu nhiều pod gọi ra ngoài</span>
+}</code></pre></div>
+</article><article class="file" id="f-terraform-firewall-tf">
+<div class="exp"><p class="path"><code>terraform/firewall.tf</code></p><p class="meta"><span class="st">Bước 2</span><span class="tdn">2 TODO</span></p>
+<p class="role">Bốn rule firewall: nội bộ, control plane, SSH qua IAP (tùy chọn), chặn phần còn lại.</p><ul><li><code>allow_internal</code> (priority 1000) cho node, pod, service gọi nhau.</li><li><code>allow_master</code> mở các cổng control plane cần gọi vào node: 443, 8443, 9443 (webhook), 10250 (kubelet), 15017 (Istio). Thiếu rule này thì admission webhook timeout.</li><li><code>deny_all_ingress</code> ở priority 65534, ngay trên rule ngầm 65535, để bật được log. Số nhỏ thắng nên các rule allow 1000 vẫn được xét trước.</li><li>TODO: giới hạn <code>allow_master</code> theo service account của node, bật log cho rule deny.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-terraform-firewall-tf">Copy</button><pre id="c-terraform-firewall-tf"><code><span class="c"># -----------------------------------------------------------------------------</span>
+<span class="c"># firewall.tf — rule firewall của VPC</span>
+<span class="c"># Bước 2. Xong khi: rule deny-all ingress có log.</span>
+<span class="c"># Nhớ: priority số nhỏ thắng; cùng priority thì deny thắng.</span>
+<span class="c"># -----------------------------------------------------------------------------</span>
+
+<span class="c"># 1) Cho phép traffic nội bộ: node, pod, service nói chuyện với nhau</span>
+resource &quot;google_compute_firewall&quot; &quot;allow_internal&quot; {
+  name      = &quot;fw-${local.name}-allow-internal&quot;
+  network   = google_compute_network.vpc.id
+  priority  = 1000
+  direction = &quot;INGRESS&quot;
+
+  source_ranges = [var.subnet_cidr, var.pods_cidr, var.services_cidr]
+
+  allow { protocol = &quot;tcp&quot; }
+  allow { protocol = &quot;udp&quot; }
+  allow { protocol = &quot;icmp&quot; }
+}
+
+<span class="c"># 2) Cho phép control plane gọi node (webhook, kubelet...)</span>
+resource &quot;google_compute_firewall&quot; &quot;allow_master&quot; {
+  name      = &quot;fw-${local.name}-allow-master&quot;
+  network   = google_compute_network.vpc.id
+  priority  = 1000
+  direction = &quot;INGRESS&quot;
+
+  source_ranges = [var.master_cidr]
+<span class="td">  # TODO: giới hạn bằng target_tags / target_service_accounts = [google_service_account.nodes.email]</span>
+
+  allow {
+    protocol = &quot;tcp&quot;
+    ports    = [&quot;443&quot;, &quot;8443&quot;, &quot;9443&quot;, &quot;10250&quot;, &quot;15017&quot;]
+  }
+}
+
+<span class="c"># 3) (Tùy chọn) SSH qua IAP — chỉ dải 35.235.240.0/20 của IAP</span>
+resource &quot;google_compute_firewall&quot; &quot;allow_iap_ssh&quot; {
+  count = var.enable_iap_ssh ? 1 : 0
+
+  name          = &quot;fw-${local.name}-allow-iap-ssh&quot;
+  network       = google_compute_network.vpc.id
+  priority      = 1000
+  direction     = &quot;INGRESS&quot;
+  source_ranges = [&quot;35.235.240.0/20&quot;]
+
+  allow {
+    protocol = &quot;tcp&quot;
+    ports    = [&quot;22&quot;]
+  }
+}
+
+<span class="c"># 4) Chặn mọi ingress còn lại, có log để debug</span>
+resource &quot;google_compute_firewall&quot; &quot;deny_all_ingress&quot; {
+  name          = &quot;fw-${local.name}-deny-all-ingress&quot;
+  network       = google_compute_network.vpc.id
+  priority      = 65534<span class="c"> # ngay trên rule ngầm 65535</span>
+  direction     = &quot;INGRESS&quot;
+  source_ranges = [&quot;0.0.0.0/0&quot;]
+
+  deny { protocol = &quot;all&quot; }
+
+<span class="td">  # TODO: bật log</span>
+<span class="c">  # log_config { metadata = &quot;INCLUDE_ALL_METADATA&quot; }</span>
+}</code></pre></div>
+</article><article class="file" id="f-terraform-gke-tf">
+<div class="exp"><p class="path"><code>terraform/gke.tf</code></p><p class="meta"><span class="st">Bước 3 và 4</span><span class="tdn">3 TODO</span></p>
+<p class="role">Service account cho node, cluster GKE private, node pool tự co giãn, quyền kubectl cho bạn.</p><ul><li>Node dùng service account riêng chỉ có quyền ghi log, metric và đọc Artifact Registry, thay vì default compute SA quyền rộng.</li><li><code>remove_default_node_pool = true</code>: xóa pool mặc định, quản node pool riêng bên dưới để đổi máy không phải tạo lại cluster.</li><li><code>private_cluster_config</code>: node private, endpoint public với dải control plane <code>172.16.0.0/28</code>.</li><li><code>datapath_provider = ADVANCED_DATAPATH</code> là Dataplane V2; <code>workload_identity_config</code> để pod dùng được service account GCP.</li><li>Bước 4 nằm sẵn ở đây: <code>logging_config</code>, <code>monitoring_config</code> với Managed Prometheus.</li><li><code>depends_on = [google_compute_router_nat.nat]</code>: NAT phải có trước để node khởi động pull được image.</li><li><b>Chú ý chi phí:</b> cluster regional, nên <code>min_nodes = 1</code> nghĩa là 1 node <b>mỗi zone</b>, tức 3 node. Với dev có thể đặt <code>node_locations</code> một zone.</li><li>TODO: <code>master_authorized_networks_config</code> lặp qua <code>var.authorized_networks</code>.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-terraform-gke-tf">Copy</button><pre id="c-terraform-gke-tf"><code><span class="c"># -----------------------------------------------------------------------------</span>
+<span class="c"># gke.tf — service account cho node, cluster GKE private, node pool</span>
+<span class="c"># Bước 3. Xong khi: node Ready, pod kube-system Running, pull image được.</span>
+<span class="c"># Bước 4 (giám sát) cũng bật ở đây: logging_config / monitoring_config.</span>
+<span class="c"># -----------------------------------------------------------------------------</span>
+
+<span class="c"># --- Service account riêng cho node (không dùng default compute SA) ---------</span>
+resource &quot;google_service_account&quot; &quot;nodes&quot; {
+  account_id   = &quot;sa-gke-${var.env_name}&quot;
+  display_name = &quot;GKE nodes (${local.name})&quot;
+}
+
+resource &quot;google_project_iam_member&quot; &quot;nodes&quot; {
+  for_each = toset([
+    &quot;roles/logging.logWriter&quot;,
+    &quot;roles/monitoring.metricWriter&quot;,
+    &quot;roles/monitoring.viewer&quot;,
+    &quot;roles/stackdriver.resourceMetadata.writer&quot;,
+    &quot;roles/artifactregistry.reader&quot;,
+  ])
+  project = var.project_id
+  role    = each.value
+  member  = &quot;serviceAccount:${google_service_account.nodes.email}&quot;
+}
+
+<span class="c"># --- Cluster ----------------------------------------------------------------</span>
+resource &quot;google_container_cluster&quot; &quot;this&quot; {
+  name     = local.cluster_name
+  location = var.region<span class="c"> # regional cluster</span>
+
+  network    = google_compute_network.vpc.id
+  subnetwork = google_compute_subnetwork.gke.id
+
+<span class="c">  # Xóa default node pool, tự quản node pool bên dưới.</span>
+<span class="td">  # TODO: provider mới báo deprecated — với GKE &gt;= 1.36.4 có thể bỏ 2 dòng này</span>
+<span class="c">  # và đặt initial_node_count = 0 (xem warning của `terraform validate`).</span>
+  remove_default_node_pool = true
+  initial_node_count       = 1
+  deletion_protection      = var.deletion_protection
+
+  release_channel { channel = var.release_channel }
+
+<span class="c">  # VPC-native: pod/service lấy IP từ range phụ</span>
+  ip_allocation_policy {
+    cluster_secondary_range_name  = &quot;pods&quot;
+    services_secondary_range_name = &quot;services&quot;
+  }
+
+<span class="c">  # Node private, control plane endpoint public (giới hạn bằng authorized_networks)</span>
+  private_cluster_config {
+    enable_private_nodes    = true
+    enable_private_endpoint = false
+    master_ipv4_cidr_block  = var.master_cidr
+  }
+
+<span class="td">  # TODO: master_authorized_networks_config với dynamic &quot;cidr_blocks&quot; lặp qua var.authorized_networks</span>
+
+  datapath_provider = &quot;ADVANCED_DATAPATH&quot;<span class="c"> # Dataplane V2</span>
+
+  workload_identity_config {
+    workload_pool = &quot;${var.project_id}.svc.id.goog&quot;
+  }
+
+<span class="c">  # --- Bước 4: giám sát ---</span>
+  logging_config {
+    enable_components = [&quot;SYSTEM_COMPONENTS&quot;, &quot;WORKLOADS&quot;]
+  }
+  monitoring_config {
+    enable_components = [&quot;SYSTEM_COMPONENTS&quot;]
+    managed_prometheus { enabled = true }
+  }
+
+  resource_labels = local.labels
+
+<span class="c">  # NAT phải có trước: node private cần đường ra để pull image khi khởi động</span>
+  depends_on = [google_compute_router_nat.nat]
+}
+
+<span class="c"># --- Node pool tự co giãn ---------------------------------------------------</span>
+resource &quot;google_container_node_pool&quot; &quot;default&quot; {
+  name     = &quot;np-default&quot;
+  cluster  = google_container_cluster.this.id
+  location = var.region
+
+  autoscaling {
+    min_node_count = var.min_nodes<span class="c"> # chú ý: regional =&gt; số node x số zone</span>
+    max_node_count = var.max_nodes
+  }
+
+  management {
+    auto_repair  = true
+    auto_upgrade = true
+  }
+
+  node_config {
+    machine_type    = var.machine_type
+    spot            = var.use_spot
+    service_account = google_service_account.nodes.email
+    oauth_scopes    = [&quot;https://www.googleapis.com/auth/cloud-platform&quot;]
+    labels          = local.labels
+
+    workload_metadata_config { mode = &quot;GKE_METADATA&quot; }
+
+<span class="td">    # TODO: disk_size_gb, disk_type, shielded_instance_config</span>
+  }
+}
+
+<span class="c"># --- Cho tài khoản của bạn dùng kubectl --------------------------------------</span>
+resource &quot;google_project_iam_member&quot; &quot;cluster_admin&quot; {
+  count   = var.cluster_admin == &quot;&quot; ? 0 : 1
+  project = var.project_id
+  role    = &quot;roles/container.admin&quot;
+  member  = var.cluster_admin
+}</code></pre></div>
+</article><article class="file" id="f-terraform-monitoring-tf">
+<div class="exp"><p class="path"><code>terraform/monitoring.tf</code></p><p class="meta"><span class="st">Bước 4</span><span class="tdn">2 TODO</span></p>
+<p class="role">Kênh email và cảnh báo CPU node trên 80% trong 5 phút.</p><ul><li><code>count = var.alert_email == &quot;&quot; ? 0 : 1</code>: không điền email thì không tạo gì.</li><li>Filter dùng metric <code>kubernetes.io/node/cpu/allocatable_utilization</code>; kiểm lại tên trong Metrics Explorer trước khi apply.</li><li>Có thể thêm cảnh báo pod CrashLoop, node NotReady, NAT rớt gói theo cùng mẫu.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-terraform-monitoring-tf">Copy</button><pre id="c-terraform-monitoring-tf"><code><span class="c"># -----------------------------------------------------------------------------</span>
+<span class="c"># monitoring.tf — kênh email + cảnh báo CPU node &gt; 80%</span>
+<span class="c"># Bước 4. Chỉ tạo khi có var.alert_email.</span>
+<span class="c"># Logging / Monitoring / Managed Prometheus đã bật trong gke.tf.</span>
+<span class="c"># -----------------------------------------------------------------------------</span>
+
+resource &quot;google_monitoring_notification_channel&quot; &quot;email&quot; {
+  count        = var.alert_email == &quot;&quot; ? 0 : 1
+  display_name = &quot;Email ${local.name}&quot;
+  type         = &quot;email&quot;
+  labels       = { email_address = var.alert_email }
+}
+
+resource &quot;google_monitoring_alert_policy&quot; &quot;node_cpu&quot; {
+  count        = var.alert_email == &quot;&quot; ? 0 : 1
+  display_name = &quot;[${local.name}] Node CPU &gt; 80%&quot;
+  combiner     = &quot;OR&quot;
+
+  conditions {
+    display_name = &quot;Node CPU allocatable utilization &gt; 0.8&quot;
+    condition_threshold {
+<span class="td">      # TODO: kiểm tra lại tên metric và filter trong Metrics Explorer</span>
+      filter          = &quot;resource.type = \&quot;k8s_node\&quot; AND resource.labels.cluster_name = \&quot;${local.cluster_name}\&quot; AND metric.type = \&quot;kubernetes.io/node/cpu/allocatable_utilization\&quot;&quot;
+      comparison      = &quot;COMPARISON_GT&quot;
+      threshold_value = 0.8
+      duration        = &quot;300s&quot;
+
+      aggregations {
+        alignment_period   = &quot;60s&quot;
+        per_series_aligner = &quot;ALIGN_MEAN&quot;
+      }
+    }
+  }
+
+  notification_channels = [google_monitoring_notification_channel.email[0].id]
+
+<span class="td">  # TODO(thêm sau): cảnh báo pod CrashLoopBackOff, node NotReady, NAT dropped packets</span>
+}</code></pre></div>
+</article><article class="file" id="f-terraform-argocd-tf">
+<div class="exp"><p class="path"><code>terraform/argocd.tf</code></p><p class="meta"><span class="st">Bước 5</span><span class="tdn">2 TODO</span></p>
+<p class="role">Cài ArgoCD bằng Helm và tạo app gốc trỏ tới repo GitOps.</p><ul><li><code>helm_release.argocd</code> cài chart <code>argo-cd</code> vào namespace <code>argocd</code>, chờ tới khi pod Running (<code>wait = true</code>).</li><li>App gốc dùng chart <code>argocd-apps</code> thay vì <code>kubernetes_manifest</code>: tránh lỗi CRD <code>Application</code> chưa tồn tại lúc plan.</li><li>App gốc đọc thư mục <code>gitops/apps</code> (đệ quy), <code>automated</code> với <code>prune</code> và <code>selfHeal</code>: Git là nguồn sự thật.</li><li>Chỉ tạo khi điền <code>gitops_repo_url</code>. Repo private cần thêm Secret credentials cho ArgoCD.</li><li><code>data.kubernetes_secret_v1</code> đọc mật khẩu admin ban đầu để đưa ra output.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-terraform-argocd-tf">Copy</button><pre id="c-terraform-argocd-tf"><code><span class="c"># -----------------------------------------------------------------------------</span>
+<span class="c"># argocd.tf — cài ArgoCD bằng Helm + app gốc (app-of-apps) trỏ tới repo GitOps</span>
+<span class="c"># Bước 5. Xong khi: pod ArgoCD Running, đăng nhập được qua port-forward.</span>
+<span class="c"># Sau đó mới điền var.gitops_repo_url.</span>
+<span class="c"># -----------------------------------------------------------------------------</span>
+
+resource &quot;helm_release&quot; &quot;argocd&quot; {
+  name             = &quot;argocd&quot;
+  namespace        = &quot;argocd&quot;
+  create_namespace = true
+
+  repository = &quot;https://argoproj.github.io/argo-helm&quot;
+  chart      = &quot;argo-cd&quot;
+  version    = var.argocd_chart_version == &quot;&quot; ? null : var.argocd_chart_version
+
+  wait    = true
+  timeout = 900
+
+<span class="td">  # TODO: values tối thiểu (server.service.type = ClusterIP, tắt dex nếu không dùng SSO...)</span>
+<span class="c">  # values = [file(&quot;${path.module}/values/argocd.yaml&quot;)]</span>
+
+  depends_on = [google_container_node_pool.default]<span class="c"> # cần node pool sẵn sàng</span>
+}
+
+<span class="c"># App gốc: một Application trỏ vào thư mục chứa các Application con.</span>
+<span class="c"># Dùng chart argocd-apps để tránh lỗi CRD chưa có lúc plan (kubernetes_manifest).</span>
+resource &quot;helm_release&quot; &quot;root_app&quot; {
+  count = var.gitops_repo_url == &quot;&quot; ? 0 : 1
+
+  name       = &quot;argocd-root&quot;
+  namespace  = &quot;argocd&quot;
+  repository = &quot;https://argoproj.github.io/argo-helm&quot;
+  chart      = &quot;argocd-apps&quot;
+
+  values = [yamlencode({
+    applications = {
+      root = {
+        namespace = &quot;argocd&quot;
+        project   = &quot;default&quot;
+        source = {
+          repoURL        = var.gitops_repo_url
+          targetRevision = var.gitops_repo_revision
+          path           = var.gitops_repo_path
+          directory      = { recurse = true }
+        }
+        destination = {
+          server    = &quot;https://kubernetes.default.svc&quot;
+          namespace = &quot;argocd&quot;
+        }
+        syncPolicy = {
+          automated   = { prune = true, selfHeal = true }
+          syncOptions = [&quot;CreateNamespace=true&quot;]
+        }
+      }
+    }
+  })]
+
+<span class="td">  # TODO: repo GitOps private =&gt; thêm Secret repository (SSH key / GitHub App) cho ArgoCD</span>
+
+  depends_on = [helm_release.argocd]
+}
+
+<span class="c"># Mật khẩu admin ban đầu (ArgoCD tự sinh trong Secret này)</span>
+data &quot;kubernetes_secret_v1&quot; &quot;argocd_admin&quot; {
+  metadata {
+    name      = &quot;argocd-initial-admin-secret&quot;
+    namespace = &quot;argocd&quot;
+  }
+  depends_on = [helm_release.argocd]
+}</code></pre></div>
+</article><article class="file" id="f-terraform-outputs-tf">
+<div class="exp"><p class="path"><code>terraform/outputs.tf</code></p><p class="meta"><span class="st">Bước 3 và 5</span></p>
+<p class="role">Những gì cần sau apply: lệnh nối kubectl, port-forward, mật khẩu, link giám sát.</p><ul><li><code>argocd_admin_password</code> là sensitive, không in ra log; xem bằng <code>terraform output -raw argocd_admin_password</code> trên máy có quyền đọc state.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-terraform-outputs-tf">Copy</button><pre id="c-terraform-outputs-tf"><code><span class="c"># -----------------------------------------------------------------------------</span>
+<span class="c"># outputs.tf — những gì cần sau khi apply: lệnh kết nối, mật khẩu, link giám sát</span>
+<span class="c"># -----------------------------------------------------------------------------</span>
+
+output &quot;cluster_name&quot; {
+  value = google_container_cluster.this.name
+}
+
+output &quot;get_credentials&quot; {
+  description = &quot;Chạy lệnh này để nối kubectl&quot;
+  value       = &quot;gcloud container clusters get-credentials ${google_container_cluster.this.name} --region ${var.region} --project ${var.project_id}&quot;
+}
+
+output &quot;argocd_port_forward&quot; {
+  value = &quot;kubectl -n argocd port-forward svc/argocd-server 8080:443   # mở https://localhost:8080&quot;
+}
+
+output &quot;argocd_admin_password&quot; {
+  value     = try(data.kubernetes_secret_v1.argocd_admin.data[&quot;password&quot;], &quot;&quot;)
+  sensitive = true<span class="c"> # xem bằng: terraform output -raw argocd_admin_password</span>
+}
+
+output &quot;monitoring_console&quot; {
+  value = &quot;https://console.cloud.google.com/monitoring?project=${var.project_id}&quot;
+}
+
+output &quot;network&quot; {
+  value = {
+    vpc    = google_compute_network.vpc.name
+    subnet = google_compute_subnetwork.gke.name
+    nat    = google_compute_router_nat.nat.name
+  }
+}</code></pre></div>
+</article><article class="file" id="f-terraform-terraform-tfvars-example">
+<div class="exp"><p class="path"><code>terraform/terraform.tfvars.example</code></p><p class="meta"><span class="st">Chạy tay</span></p>
+<p class="role">Mẫu tham số khi chạy <code>deploy.sh</code> trên máy bạn.</p><ul><li>Copy thành <code>terraform.tfvars</code>. File thật bị <code>.gitignore</code> chặn commit.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-terraform-terraform-tfvars-example">Copy</button><pre id="c-terraform-terraform-tfvars-example"><code><span class="c"># Copy thành terraform.tfvars nếu chạy tay (không commit file thật).</span>
+<span class="c"># Khi chạy qua workflow, project_id / env_name / region / cluster_admin đến từ TF_VAR_*.</span>
+
+machine_type = &quot;e2-standard-4&quot;
+min_nodes    = 1
+max_nodes    = 3
+use_spot     = true
+
+authorized_networks = [
+<span class="c">  # { cidr_block = &quot;203.0.113.10/32&quot;, display_name = &quot;home&quot; },</span>
+]
+
+alert_email     = &quot;&quot;
+gitops_repo_url = &quot;&quot;<span class="c"> # vd. https://github.com/my-org/k8s-oneclick.git</span></code></pre></div>
+</article><h3 class="grp">GitOps</h3><article class="file" id="f-gitops-apps-sample-app-yaml">
+<div class="exp"><p class="path"><code>gitops/apps/sample-app.yaml</code></p><p class="meta"><span class="st">Bước 5</span><span class="tdn">1 TODO</span></p>
+<p class="role">Application con đầu tiên: ArgoCD đồng bộ overlay dev của sample-app.</p><ul><li>Sửa <code>repoURL</code> thành URL repo của bạn.</li><li><code>prune: true</code> xóa trong cụm những gì đã xóa trong Git; <code>selfHeal: true</code> đưa về như Git nếu ai sửa tay.</li><li>Finalizer <code>resources-finalizer</code> để xóa Application thì xóa luôn tài nguyên nó tạo.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-gitops-apps-sample-app-yaml">Copy</button><pre id="c-gitops-apps-sample-app-yaml"><code><span class="c"># Application con: ArgoCD đọc overlay dev của sample-app và đồng bộ vào namespace sample-app</span>
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sample-app
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io  <span class="c"> # xóa Application thì xóa luôn tài nguyên</span>
+spec:
+  project: default
+  source:
+<span class="td">    repoURL: https://github.com/CHANGE_ME/k8s-oneclick.git   # TODO: URL repo GitOps của bạn</span>
+    targetRevision: main
+    path: gitops/workloads/sample-app/overlays/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sample-app
+  syncPolicy:
+    automated:
+      prune: true     <span class="c"> # file bị xóa trong Git -&gt; xóa trong cụm</span>
+      selfHeal: true  <span class="c"> # ai sửa tay trong cụm -&gt; ArgoCD đưa về như Git</span>
+    syncOptions:
+      - CreateNamespace=true</code></pre></div>
+</article><article class="file" id="f-gitops-apps-grafana-yaml-disabled">
+<div class="exp"><p class="path"><code>gitops/apps/grafana.yaml.disabled</code></p><p class="meta"><span class="st">Làm sau</span><span class="tdn">2 TODO</span></p>
+<p class="role">Grafana qua Helm, quản bởi ArgoCD. Đổi đuôi thành <code>.yaml</code> để bật.</p><ul><li>App gốc chỉ đọc file <code>.yaml</code>, <code>.yml</code>, <code>.json</code>, nên đuôi <code>.disabled</code> là cách tắt mà không xóa.</li><li>Ghim phiên bản chart thay cho <code>&quot;*&quot;</code> và cấu hình datasource trỏ tới Managed Prometheus.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-gitops-apps-grafana-yaml-disabled">Copy</button><pre id="c-gitops-apps-grafana-yaml-disabled"><code><span class="c"># (Tùy chọn, làm sau) Grafana cài qua Helm chart, quản bởi ArgoCD.</span>
+<span class="c"># Đổi tên file thành grafana.yaml để bật.</span>
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: grafana
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://grafana.github.io/helm-charts
+    chart: grafana
+<span class="td">    targetRevision: &quot;*&quot;          # TODO: ghim phiên bản chart</span>
+    helm:
+      valuesObject:
+<span class="td">        # TODO: datasource trỏ tới Managed Prometheus (qua frontend proxy + Workload Identity)</span>
+        persistence:
+          enabled: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]</code></pre></div>
+</article><article class="file" id="f-gitops-workloads-sample-app-base-kustomization-yaml">
+<div class="exp"><p class="path"><code>gitops/workloads/sample-app/base/kustomization.yaml</code></p><p class="meta"><span class="st">Bước 5</span></p>
+<p class="role">Base của Kustomize: liệt kê manifest dùng chung mọi env.</p></div>
+<div class="src"><button class="cp" type="button" data-for="c-gitops-workloads-sample-app-base-kustomization-yaml">Copy</button><pre id="c-gitops-workloads-sample-app-base-kustomization-yaml"><code>apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment.yaml
+  - service.yaml</code></pre></div>
+</article><article class="file" id="f-gitops-workloads-sample-app-base-deployment-yaml">
+<div class="exp"><p class="path"><code>gitops/workloads/sample-app/base/deployment.yaml</code></p><p class="meta"><span class="st">Bước 5</span><span class="tdn">2 TODO</span></p>
+<p class="role">Deployment mẫu chạy nginx không cần root.</p><ul><li>Thay <code>image</code> bằng ứng dụng thật, thêm readiness và liveness probe.</li><li>Có <code>resources.requests</code> để autoscaler tính được số node cần.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-gitops-workloads-sample-app-base-deployment-yaml">Copy</button><pre id="c-gitops-workloads-sample-app-base-deployment-yaml"><code>apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sample-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sample-app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sample-app
+    spec:
+      containers:
+        - name: web
+<span class="td">          image: nginxinc/nginx-unprivileged:1.27   # TODO: thay bằng image ứng dụng thật</span>
+          ports:
+            - containerPort: 8080
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits:   { memory: 128Mi }
+<span class="td">          # TODO: readinessProbe / livenessProbe</span></code></pre></div>
+</article><article class="file" id="f-gitops-workloads-sample-app-base-service-yaml">
+<div class="exp"><p class="path"><code>gitops/workloads/sample-app/base/service.yaml</code></p><p class="meta"><span class="st">Bước 5</span></p>
+<p class="role">Service ClusterIP; chưa có Ingress và TLS (ngoài phạm vi), xem bằng port-forward.</p></div>
+<div class="src"><button class="cp" type="button" data-for="c-gitops-workloads-sample-app-base-service-yaml">Copy</button><pre id="c-gitops-workloads-sample-app-base-service-yaml"><code>apiVersion: v1
+kind: Service
+metadata:
+  name: sample-app
+spec:
+  selector:
+    app.kubernetes.io/name: sample-app
+  type: ClusterIP         <span class="c"> # chưa có ingress/TLS (ngoài phạm vi), xem bằng port-forward</span>
+  ports:
+    - port: 80
+      targetPort: 8080</code></pre></div>
+</article><article class="file" id="f-gitops-workloads-sample-app-overlays-dev-kustomization-yaml">
+<div class="exp"><p class="path"><code>gitops/workloads/sample-app/overlays/dev/kustomization.yaml</code></p><p class="meta"><span class="st">Bước 5</span><span class="tdn">1 TODO</span></p>
+<p class="role">Overlay dev: chỉ ghi phần khác base (namespace, replicas, tag image).</p><ul><li>Thêm <code>overlays/staging</code>, <code>overlays/prod</code> cùng mẫu, mỗi overlay một Application trong <code>apps/</code>.</li></ul></div>
+<div class="src"><button class="cp" type="button" data-for="c-gitops-workloads-sample-app-overlays-dev-kustomization-yaml">Copy</button><pre id="c-gitops-workloads-sample-app-overlays-dev-kustomization-yaml"><code><span class="c"># Overlay dev: chỉ ghi phần KHÁC base. Thêm overlays/staging, overlays/prod tương tự.</span>
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: sample-app
+resources:
+  - ../../base
+patches:
+  - target: { kind: Deployment, name: sample-app }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+<span class="td"># TODO: images: [{ name: nginxinc/nginx-unprivileged, newTag: &quot;1.27&quot; }] để đổi tag theo env</span></code></pre></div>
+</article>
+</div></section>
+
+<section class="band" id="gitops"><div class="w">
+<h2>GitOps: Git là nguồn sự thật cho mọi thứ trong cụm</h2>
+<div class="cols">
+<div>
+<h3>Một thay đổi đi qua những đâu</h3>
+<ul class="flow">
+<li><b>Terraform</b><span><code>argocd.tf</code> cài ArgoCD và tạo app gốc <code>root</code> khi bạn điền <code>gitops_repo_url</code>.</span></li>
+<li><b>App gốc</b><span>Đọc mọi file <code>.yaml</code> trong <code>gitops/apps/</code>; mỗi file là một Application con.</span></li>
+<li><b>Application con</b><span><code>sample-app.yaml</code> trỏ tới <code>workloads/sample-app/overlays/dev</code>.</span></li>
+<li><b>Kustomize</b><span>Overlay dev gộp base với phần khác riêng của dev, ra Deployment và Service.</span></li>
+<li><b>Cụm</b><span>ArgoCD apply vào namespace <code>sample-app</code>; <code>selfHeal</code> sửa lại nếu ai đổi tay.</span></li>
+</ul></div>
+<div>
+<h3>Thêm một ứng dụng mới</h3>
+<ol class="loop">
+<li>Tạo <code>gitops/workloads/&lt;app&gt;/base</code> và <code>overlays/dev</code>, copy từ sample-app.</li>
+<li>Thử render trên máy: <code>kubectl kustomize gitops/workloads/&lt;app&gt;/overlays/dev</code>.</li>
+<li>Thêm <code>gitops/apps/&lt;app&gt;.yaml</code>, sửa <code>name</code>, <code>path</code>, <code>namespace</code>.</li>
+<li>Mở PR, merge. App gốc thấy file mới và tạo Application, không cần chạy Terraform.</li>
+</ol>
+<p class="cap">Hạ tầng (VPC, cụm, node) đi đường Terraform; mọi thứ chạy trong cụm đi đường GitOps. Không <code>kubectl apply</code> tay.</p>
+</div></div></div></section>
+
+<section class="band" id="risk"><div class="w">
+<h2>Rủi ro cần biết trước lần apply đầu</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Mục</th><th>Hiện trạng</th><th>Cách xử lý</th></tr></thead><tbody><tr><td>Code chưa chạy trên project thật</td><td><code>terraform validate</code> đã qua, còn 1 cảnh báo deprecated về <code>remove_default_node_pool</code>.</td><td>Luôn chạy <code>plan</code> trước <code>apply</code>, đọc kỹ.</td></tr><tr><td><code>create_wif</code> còn trống</td><td>Workflow không đăng nhập được GCP cho tới khi viết xong.</td><td>Làm đầu tiên, theo các lệnh mẫu trong comment.</td></tr><tr><td>Cluster regional nhân số node</td><td><code>min_nodes = 1</code> thành 3 node (một mỗi zone), chi phí gấp 3.</td><td>Dev: <code>node_locations</code> một zone hoặc cluster zonal; bật <code>use_spot</code>.</td></tr><tr><td>Control plane mở công khai</td><td><code>master_authorized_networks_config</code> đang là TODO.</td><td>Điền <code>authorized_networks</code> trước khi dùng thật.</td></tr><tr><td>Helm trên cụm mới</td><td>Nếu cluster bị thay thế, lần chạy đó có thể lỗi provider.</td><td>Apply cluster trước (<code>targets</code>), rồi apply toàn bộ.</td></tr><tr><td>Repo GitOps private</td><td>ArgoCD không đọc được repo.</td><td>Thêm Secret credentials (SSH key hoặc GitHub App).</td></tr><tr><td>Xóa nhầm</td><td><code>deletion_protection = false</code>.</td><td>Bật cho prod, thêm environment có người duyệt.</td></tr><tr><td>Bucket state</td><td>Không bị xóa khi destroy.</td><td>Có chủ ý: dựng lại được. Xóa tay nếu bỏ hẳn project.</td></tr></tbody></table></div>
+</div></section>
+
+<footer class="band"><div class="w"><p>Code trên trang được nhúng từ các file trong repo <code>k8s-oneclick</code> lúc tạo trang. Trang này cũng nằm ở <code>docs/index.html</code>.</p></div></footer>
+
+<script>
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true});
+{
+const ST=[["bootstrap.sh","SA, WIF, secret",0],["Run workflow","Actions, OIDC",0],["deploy.sh","bucket state",0],["API","Bước 0",1],["VPC, subnet","Bước 1",1],["NAT, firewall","Bước 2",1],["Cụm GKE","Bước 3",1],["Giám sát","Bước 4",1],["ArgoCD","Bước 5",1],["gitops/","app tự sync",2]];
+const ZN=[["Bạn chạy",0,2,"--cla"],["terraform/",3,8,"--teal"],["GitOps",9,9,"--ink"]];
+const s=document.getElementById('rs'),box=document.getElementById('route');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const draw=()=>{
+  const W=box.clientWidth,n=ST.length,v=W<820;
+  const H=v?48+n*58:340;box.style.height=H+'px';
+  let o='';const P=[];
+  if(!v){const m=16,sp=(W-2*m)/n,y=Math.round(H*.56);
+    ST.forEach((t,i)=>P.push([m+sp*(i+.5),y]));
+    ZN.forEach(([nm,a,b,c])=>{const x0=m+sp*a+3,x1=m+sp*(b+1)-3;o+=`<rect x="${x0}" y="8" width="${x1-x0}" height="${H-16}" rx="6" fill="var(${c})" opacity=".09"/><text x="${x0+10}" y="30" font-size="14" font-weight="800" fill="var(${c})">${nm}</text>`});
+    o+=`<path id="ln" d="M${P[0][0]},${y}H${P[n-1][0]}" stroke="var(--ink)" stroke-width="8" stroke-linecap="round" fill="none"/>`;
+    ST.forEach((t,i)=>{const[x]=P[i],up=i%2==0,c=ZN[t[2]][3];
+      o+=`<line x1="${x}" x2="${x}" y1="${y}" y2="${up?y-22:y+22}" stroke="var(${c})" stroke-width="2"/>`;
+      o+=`<circle cx="${x}" cy="${y}" r="11" fill="var(--bg)" stroke="var(${c})" stroke-width="5"/>`;
+      const ty=up?y-50:y+44;
+      o+=`<text x="${x}" y="${ty}" text-anchor="middle" font-size="${W<1000?14:15}" font-weight="800" fill="var(--ink)">${t[0]}</text><text x="${x}" y="${ty+18}" text-anchor="middle" font-size="14" fill="var(--mut)">${t[1]}</text>`});
+  }else{const x=34,y0=40;
+    ST.forEach((t,i)=>P.push([x,y0+i*58]));
+    ZN.forEach(([nm,a,b,c])=>{const t0=P[a][1]-26,t1=P[b][1]+26;o+=`<rect x="4" y="${t0}" width="${W-8}" height="${t1-t0-4}" rx="6" fill="var(${c})" opacity=".09"/><text x="${W-14}" y="${P[a][1]+5}" text-anchor="end" font-size="14" font-weight="800" fill="var(${c})">${nm}</text>`});
+    o+=`<path id="ln" d="M${x},${P[0][1]}V${P[n-1][1]}" stroke="var(--ink)" stroke-width="8" stroke-linecap="round" fill="none"/>`;
+    ST.forEach((t,i)=>{const[,y]=P[i],c=ZN[t[2]][3];
+      o+=`<circle cx="${x}" cy="${y}" r="10" fill="var(--bg)" stroke="var(${c})" stroke-width="5"/><text x="${x+26}" y="${y-2}" font-size="15" font-weight="800" fill="var(--ink)">${t[0]}</text><text x="${x+26}" y="${y+16}" font-size="14" fill="var(--mut)">${t[1]}</text>`});
+  }
+  if(!still)o+=`<circle r="6" fill="var(--cla)"><animateMotion dur="9s" repeatCount="indefinite"><mpath href="#ln"/></animateMotion></circle>`;
+  s.innerHTML=o;
+};
+const ro=new ResizeObserver(draw);ro.observe(box);
+
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const boxes=[...document.querySelectorAll('input[type=checkbox]')];
+const prog=()=>{const d=boxes.filter(b=>b.checked).length;document.getElementById('progbar').style.width=(d/boxes.length*100)+'%';document.getElementById('progtxt').textContent=`${d} trên ${boxes.length} việc đã xong (chuẩn bị và bảy bước)`};
+boxes.forEach(b=>{b.checked=store.get('gke1c:'+b.id)==='1';b.addEventListener('change',()=>{store.set('gke1c:'+b.id,b.checked?'1':'0');prog()})});
+prog();
+
+document.addEventListener('click',e=>{const b=e.target.closest('.cp');if(!b)return;e.preventDefault();
+  const el=document.getElementById(b.dataset.for);const txt=el?el.textContent:'';
+  const done=ok=>{b.textContent=ok?'Đã copy':'Không copy được';setTimeout(()=>b.textContent='Copy',1600)};
+  try{navigator.clipboard.writeText(txt).then(()=>done(true),()=>done(false))}catch(err){done(false)}});
+document.querySelectorAll('.sh').forEach(l=>l.addEventListener('click',e=>{if(e.target.closest('.cp'))e.preventDefault()}));
+}
+</script>
+</body>
+</html>

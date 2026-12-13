@@ -1,0 +1,14 @@
+# Copy thành terraform.tfvars nếu chạy tay (không commit file thật).
+# Khi chạy qua workflow, project_id / env_name / region / cluster_admin đến từ TF_VAR_*.
+
+machine_type = "e2-standard-4"
+min_nodes    = 1
+max_nodes    = 3
+use_spot     = true
+
+authorized_networks = [
+  # { cidr_block = "203.0.113.10/32", display_name = "home" },
+]
+
+alert_email     = ""
+gitops_repo_url = "https://github.com/sHarleye/OneClickGitops.git"
